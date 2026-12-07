@@ -1,0 +1,708 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:,">
+<title>脑力小站 · 益智小游戏</title>
+<style>
+  button{min-height:44px;font:inherit;cursor:pointer;color:inherit;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+  html,body{overflow-x:hidden;overscroll-behavior-y:none}
+  :root{
+    --bg:#eaf4f0;--panel:#fff;--panel2:#f2f8f5;--ink:#17352e;--muted:#5b7269;--line:#cfe0d8;
+    --teal:#0e7c6b;--teal-d:#0a5f52;--coral:#f2603e;--mustard:#e9a800;--blue:#2b6cb0;--pink:#d6457a;
+    --shadow:0 10px 28px rgba(23,53,46,.12);--cell:#dcebe4;--cell-empty:#c9ddd2;--floor:#f6efe3;--wall:#8a6d4f;
+  }
+  @media (prefers-color-scheme:dark){
+    :root{--bg:#0d1d19;--panel:#162a25;--panel2:#1b332c;--ink:#e8f3ee;--muted:#9db8ad;--line:#2a463d;
+      --teal:#2bb59a;--teal-d:#2bb59a;--coral:#ff7d5c;--mustard:#f2b705;--blue:#6aa9e0;--pink:#ef7fa8;
+      --shadow:0 10px 28px rgba(0,0,0,.4);--cell:#22423a;--cell-empty:#1c382f;--floor:#2a2419;--wall:#6e5638}
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  /* 不再固定一屏：页面可滚动、内容顶对齐，微信底栏不会把操作区永久挡住 */
+  body{margin:0;background:var(--bg);color:var(--ink);line-height:1.55;
+    overflow-x:hidden;overflow-y:auto;width:100%;
+    font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",system-ui,sans-serif}
+  .wrap{max-width:540px;width:100%;margin:0 auto;display:flex;flex-direction:column;justify-content:flex-start;
+    min-height:100svh;min-height:var(--app-h,100svh);
+    padding:calc(4px + env(safe-area-inset-top)) 10px calc(28px + env(safe-area-inset-bottom))}
+  header{text-align:center;padding:0 0 4px;flex:0 0 auto}
+  header h1{margin:0;font-size:19px;font-weight:900;letter-spacing:.03em}
+  header h1 .hl{color:var(--coral)}
+  header p{display:none}
+
+  /* 顶部标签页 */
+  .tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:8px;flex:0 0 auto}
+  .tab{border:2px solid var(--line);background:var(--panel);border-radius:13px;padding:6px 4px;
+    font-weight:900;font-size:14px;transition:transform .15s,border-color .15s}
+  .tab small{display:block;font-weight:400;font-size:11px;color:var(--muted);margin-top:1px}
+  .tab:hover{transform:translateY(-2px)}
+  .tab[aria-selected="true"]{border-color:var(--ink);box-shadow:var(--shadow)}
+  .tab .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:1px}
+
+  .stage{background:var(--panel);border:1.5px solid var(--line);border-radius:20px;
+    box-shadow:var(--shadow);padding:8px 10px 10px;flex:0 0 auto;display:flex;flex-direction:column}
+  .game{display:none}
+  .game.on{display:flex;flex-direction:column;flex:0 0 auto;animation:fade .25s ease}
+  @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  @media (prefers-reduced-motion:reduce){.game.on{animation:none}.tab{transition:none}.mcard-inner{transition:none!important}}
+  /* 游戏名已在顶部标签里，不再重复占一行，把棋盘往上提 */
+  .game h2{display:none}
+  .toolbar{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:6px 0}
+  .btn{border:1.5px solid var(--line);background:var(--panel2);border-radius:999px;padding:6px 14px;
+    font-size:14px;font-weight:700}
+  .btn:hover{border-color:var(--teal)}
+  .btn.primary{background:var(--teal);border-color:var(--teal);color:#fff}
+  .btn.primary:hover{background:var(--teal-d)}
+  .btn[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+  .btn:disabled{opacity:.45;cursor:default}
+  .scorebar{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:6px 0 4px;flex:0 0 auto}
+  .chip{background:var(--panel2);border:1.5px solid var(--line);border-radius:12px;padding:3px 10px;font-size:13px}
+  .chip b{font-size:15px;margin-left:4px;font-variant-numeric:tabular-nums}
+  .msg{min-height:22px;text-align:center;font-weight:800;font-size:15px;margin:4px 0 2px}
+  .tip{margin:6px 0 0;text-align:center;color:var(--muted);font-size:12px;line-height:1.45}
+  .msg.good{color:var(--teal)} .msg.bad{color:var(--coral)}
+  .howto{margin-top:6px;background:var(--panel2);border:1.5px solid var(--line);border-radius:14px;
+    padding:6px 10px;font-size:13px;color:var(--muted);flex:0 0 auto}
+  .howto[open]{max-height:132px;overflow-y:auto}
+  .howto summary{cursor:pointer;font-weight:800;color:var(--ink);text-align:center;list-style:none}
+  .howto summary::-webkit-details-marker{display:none}
+  .howto b{color:var(--ink)}
+  .howto p{margin:4px 0}
+  /* 棋盘紧跟计分行、操作区紧贴棋盘下方，不再被撑到屏幕底部 */
+  .play{flex:0 0 auto;width:100%;display:flex;align-items:flex-start;justify-content:center;padding-top:4px}
+  .controls{flex:0 0 auto;border-top:1px solid var(--line);padding-top:6px;margin-top:8px;background:var(--panel)}
+  /* 方向键改单排四键，省出一行高度给棋盘，操作区不再被挤到屏幕外 */
+  .dpad{display:grid;grid-template-columns:repeat(4,54px);gap:6px;margin:6px auto 4px;justify-content:center}
+  .dpad button{height:44px;border-radius:14px;border:1.5px solid var(--line);background:var(--panel2);
+    font-size:20px;font-weight:900}
+
+  /* 2048 */
+  .board2048{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;width:min(400px,100%);
+    background:var(--cell-empty);padding:9px;border-radius:18px;touch-action:none}
+  .tile{aspect-ratio:1;min-width:0;min-height:0;overflow:hidden;border-radius:12px;display:flex;align-items:center;justify-content:center;
+    font-weight:900;font-size:clamp(20px,7vw,32px);background:var(--cell)}
+  .tile.v2{background:#eef3d8;color:#5b6b2f}.tile.v4{background:#e3edc0;color:#4d5f24}
+  .tile.v8{background:#f6c177;color:#6b3d05}.tile.v16{background:#f2a65a;color:#fff}
+  .tile.v32{background:#f08a4b;color:#fff}.tile.v64{background:#ee6c3a;color:#fff}
+  .tile.v128{background:#e9c46a;color:#5c4303}.tile.v256{background:#e5b83b;color:#fff}
+  .tile.v512{background:#d9a50f;color:#fff}.tile.v1024{background:#0e7c6b;color:#fff}
+  .tile.v2048{background:#17352e;color:#f2b705}
+  .tile.big{background:#17352e;color:#fff;font-size:clamp(15px,5vw,23px)}
+  .tile.pop{animation:pop .18s ease}
+  @keyframes pop{0%{transform:scale(.7)}100%{transform:scale(1)}}
+
+  /* 记忆翻牌 */
+  .memory{display:grid;gap:7px;width:min(420px,100%);touch-action:manipulation}
+  .memory.c3{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .memory.c4{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .memory.c5{grid-template-columns:repeat(5,minmax(0,1fr))}
+  .mcard{aspect-ratio:3/3.24;border:none;background:transparent;padding:0;perspective:600px;min-height:0;min-width:0}
+  .mcard-inner{display:block;position:relative;width:100%;height:100%;transform-style:preserve-3d;transition:transform .45s ease}
+  .mcard.flipped .mcard-inner{transform:rotateY(180deg)}
+  .mface{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;border-radius:14px;
+    backface-visibility:hidden;-webkit-backface-visibility:hidden;border:2px solid var(--line)}
+  .mface.back{background:linear-gradient(145deg,var(--teal),var(--blue));color:#fff;font-size:24px;font-weight:900}
+  .mface{overflow:hidden}
+  .mface.front{background:#fff7e0;border-color:var(--mustard);transform:rotateY(180deg);
+    font-size:clamp(20px,7vw,42px)}
+  @media (prefers-color-scheme:dark){.mface.front{background:#3d3410}}
+  .mcard.matched .mface.front{background:#dff2e9;border-color:var(--teal)}
+  @media (prefers-color-scheme:dark){.mcard.matched .mface.front{background:#173d33}}
+
+  /* 推箱子 */
+  .levels{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:7px;justify-content:flex-start;
+    margin:6px 0 2px;padding:2px 2px 6px;-webkit-overflow-scrolling:touch;flex:0 0 auto}
+  .levels button{flex:0 0 auto;min-width:58px;min-height:38px;border:1.5px solid var(--line);background:var(--panel2);
+    border-radius:12px;padding:4px 8px;font-weight:800;font-size:13px}
+  .levels button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+  /* minmax(0,1fr) 是关键：格子能真正缩小，大关卡棋盘不会再撑破屏幕把操作区挤下去 */
+  .soko{display:grid;gap:3px;width:100%;max-width:100%;touch-action:none}
+  .scell{aspect-ratio:1;min-width:0;min-height:0;overflow:hidden;border-radius:7px;display:flex;align-items:center;justify-content:center;
+    background:var(--floor);font-size:var(--soko-font,20px);line-height:1;position:relative}
+  .scell.wall{background:var(--wall);box-shadow:inset 0 -4px 0 rgba(0,0,0,.22)}
+  .scell .dotpt{width:34%;height:34%;border-radius:50%;background:#f08a1d;
+    box-shadow:0 0 0 3px rgba(240,138,29,.28)}
+  .scell.player-target::after{content:"";position:absolute;width:52%;height:52%;border-radius:50%;
+    border:3px solid #f08a1d;opacity:.75}
+  footer{display:none}
+  @media (max-height:820px){
+    .tab small{display:none}
+    header h1{font-size:18px}
+    .tab{padding:5px 4px}.stage{padding:7px 8px 8px}
+    .dpad button{height:44px}.dpad{grid-template-columns:repeat(4,52px)}
+    .play{padding-top:2px}.howto{padding:5px 9px}
+    .scorebar{margin:4px 0 2px}.msg{min-height:20px}
+  }
+  .confetti{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:50}
+  .confetti i{position:absolute;top:-14px;width:9px;height:14px;border-radius:2px;animation:fall linear forwards}
+  @keyframes fall{to{transform:translateY(108vh) rotate(720deg)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>脑力<span class="hl">小站</span></h1>
+    <p>三款经典益智小游戏，点开就能玩 · 手机触屏、电脑键盘都行</p>
+  </header>
+
+  <nav class="tabs" role="tablist" aria-label="选择游戏" id="tabs">
+    <button class="tab" role="tab" data-game="2048" aria-selected="true"><span class="dot" style="background:#f2603e"></span>2048<small>合并数字</small></button>
+    <button class="tab" role="tab" data-game="memory" aria-selected="false"><span class="dot" style="background:#d6457a"></span>记忆翻牌<small>考验记性</small></button>
+    <button class="tab" role="tab" data-game="soko" aria-selected="false"><span class="dot" style="background:#e9a800"></span>推箱子<small>经典闯关</small></button>
+  </nav>
+
+  <main class="stage">
+
+    <!-- ============ 2048 ============ -->
+    <section class="game on" id="game-2048" aria-label="2048">
+      <h2>2048</h2>
+      <div class="toolbar" id="g2048-size">
+        <button class="btn" data-size="4" aria-pressed="true">经典 4×4</button>
+        <button class="btn" data-size="5" aria-pressed="false">大棋盘 5×5</button>
+      </div>
+      <div class="scorebar">
+        <span class="chip">分数<b id="g2048-score">0</b></span>
+        <span class="chip">最高分<b id="g2048-best">0</b></span>
+      </div>
+      <div class="play">
+        <div class="board2048" id="board2048" aria-label="2048 棋盘，在棋盘上滑动移动"></div>
+      </div>
+      <div class="controls">
+        <p class="msg" id="g2048-msg"></p>
+        <div class="toolbar">
+          <button class="btn primary" id="g2048-new">新一局</button>
+          <button class="btn" id="g2048-undo">撤销一步</button>
+        </div>
+      </div>
+      <details class="howto">
+        <summary>玩法说明</summary>
+        <p>在棋盘上滑动（电脑用方向键或 WASD），所有方块会朝那个方向滑动；两个相同数字相撞会合并成一个更大的数字。</p>
+        <p>拼出 <b>2048</b> 就胜利，还可以继续冲更高分；棋盘塞满且无法移动时游戏结束。走错了可以「撤销一步」。</p>
+      </details>
+    </section>
+
+    <!-- ============ 记忆翻牌 ============ -->
+    <section class="game" id="game-memory" aria-label="记忆翻牌">
+      <h2>记忆翻牌</h2>
+      <div class="toolbar" id="mem-diff">
+        <button class="btn" data-diff="easy" aria-pressed="true">初级 · 6对</button>
+        <button class="btn" data-diff="medium" aria-pressed="false">中级 · 8对</button>
+        <button class="btn" data-diff="hard" aria-pressed="false">高级 · 12对</button>
+        <button class="btn" data-diff="expert" aria-pressed="false">专家 · 15对</button>
+      </div>
+      <div class="scorebar">
+        <span class="chip">步数<b id="mem-moves">0</b></span>
+        <span class="chip">用时<b id="mem-time">0</b>秒</span>
+        <span class="chip">配对<b id="mem-pairs">0/6</b></span>
+      </div>
+      <div class="play">
+        <div class="memory c3" id="mem-board" aria-label="翻牌棋盘"></div>
+      </div>
+      <div class="controls">
+        <p class="msg" id="mem-msg"></p>
+        <div class="toolbar">
+          <button class="btn primary" id="mem-new">重开一局</button>
+        </div>
+      </div>
+      <details class="howto">
+        <summary>玩法说明</summary>
+        <p>每次点开两张牌，图案相同就配成一对并保持翻开；不同则会扣回去。</p>
+        <p>记住每张牌的位置，用最少的步数和最短的时间把全部牌配完。初级 6 对、中级 8 对、高级 12 对、专家 15 对。</p>
+      </details>
+    </section>
+
+    <!-- ============ 推箱子 ============ -->
+    <section class="game" id="game-soko" aria-label="推箱子">
+      <h2>推箱子</h2>
+      <div class="levels" id="soko-levels" aria-label="选择关卡"></div>
+      <div class="scorebar">
+        <span class="chip">第<b id="soko-level">1</b>关 / 共<b id="soko-total">50</b>关</span>
+        <span class="chip">步数<b id="soko-moves">0</b></span>
+        <span class="chip">推箱<b id="soko-pushes">0</b>次</span>
+      </div>
+      <div class="play">
+        <div class="soko" id="soko-board" aria-label="推箱子棋盘，在棋盘上滑动移动小人"></div>
+      </div>
+      <div class="controls">
+        <p class="msg" id="soko-msg"></p>
+        <div class="dpad" aria-label="方向按钮">
+          <button data-dir="left" aria-label="左">←</button><button data-dir="up" aria-label="上">↑</button><button data-dir="down" aria-label="下">↓</button><button data-dir="right" aria-label="右">→</button>
+        </div>
+        <div class="toolbar">
+          <button class="btn" id="soko-undo">撤销</button>
+          <button class="btn" id="soko-restart">重开本关</button>
+          <button class="btn primary" id="soko-next" hidden>下一关 →</button>
+        </div>
+      </div>
+      <details class="howto">
+        <summary>玩法说明</summary>
+        <p>推动 🧑 把所有 📦 箱子推到橙色圆点上，箱子到位会变成 ✅，全部到位即过关，一共 50 关（本次新增第 41–50 关，难度更高）。</p>
+        <p>用方向键 / WASD、手指滑动或屏幕方向按钮移动。箱子只能推不能拉，推到墙角就出不来了——可以用「撤销」或「重开本关」。过关的关卡会打勾并记住。</p>
+      </details>
+    </section>
+
+  </main>
+  <footer>每天玩几分钟，脑子越转越灵</footer>
+</div>
+
+<script>
+"use strict";
+var $=function(id){return document.getElementById(id)};
+function shuffle(a){for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=a[i];a[i]=a[j];a[j]=t}return a}
+function confetti(){
+  if(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+  var box=document.createElement("div");box.className="confetti";
+  var colors=["#f2603e","#0e7c6b","#e9a800","#2b6cb0","#d6457a"];
+  for(var i=0;i<70;i++){var p=document.createElement("i");
+    p.style.left=Math.random()*100+"%";p.style.background=colors[i%colors.length];
+    p.style.animationDuration=(1.6+Math.random()*1.4)+"s";
+    p.style.animationDelay=(Math.random()*.4)+"s";box.appendChild(p)}
+  document.body.appendChild(box);
+  setTimeout(function(){box.remove()},3600);
+}
+function storeGet(k,fb){try{var v=localStorage.getItem(k);return v===null?fb:JSON.parse(v)}catch(e){return fb}}
+function storeSet(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+
+/* 按实际可视高度适配：棋盘尺寸取「可用宽高里更紧的一边」，保证一屏放下、操作区不被挡 */
+function appHeight(){
+  return Math.round((window.visualViewport&&window.visualViewport.height)||window.innerHeight);
+}
+function fitBoards(){
+  var vh=appHeight();
+  document.documentElement.style.setProperty("--app-h",vh+"px");
+  var game=document.querySelector(".game.on");
+  if(!game)return;
+  var play=game.querySelector(".play");
+  if(!play)return;
+  var pw=play.clientWidth;
+  if(pw<50)return;
+  /* 量出棋盘以外实际占的高度（标题、标签、计分、操作区），
+     棋盘只用剩下的高度，底部留 24px 间距，操作区完整显示在棋盘下方 */
+  var used=18;
+  var header=document.querySelector("header"),tabs=$("tabs");
+  if(header)used+=header.offsetHeight;
+  if(tabs)used+=tabs.offsetHeight;
+  Array.prototype.forEach.call(game.children,function(el){
+    if(el===play||el.classList.contains("howto"))return;
+    var cs=getComputedStyle(el);
+    used+=el.offsetHeight+(parseFloat(cs.marginTop)||0)+(parseFloat(cs.marginBottom)||0);
+  });
+  used+=24;
+  var availH=vh-used-24;
+  if(availH<180)availH=180;
+  if(current==="2048"){
+    $("board2048").style.width=Math.min(pw,availH,400)+"px";
+  }else if(current==="memory"&&typeof mem!=="undefined"){
+    var cfg=MEM_DIFF[mem.diff],rows=Math.ceil(cfg.pairs*2/cfg.cols),gap=7;
+    var cellW=(availH-gap*(rows-1))/(rows*1.08);
+    var w=cellW*cfg.cols+gap*(cfg.cols-1);
+    $("mem-board").style.width=Math.min(pw,w,420)+"px";
+  }else if(current==="soko"&&typeof soko!=="undefined"&&soko.cols){
+    var gap=3;
+    var cell=(availH-gap*(soko.rows-1))/soko.rows;
+    var wByH=cell*soko.cols+gap*(soko.cols-1);
+    var w2=Math.min(pw,wByH,soko.cols*54);
+    var board=$("soko-board");
+    board.style.width=w2+"px";
+    /* 图标字号随格子大小走，格子小时图标同步缩小，不撑破格子 */
+    var cellPx=(w2-gap*(soko.cols-1))/soko.cols;
+    board.style.setProperty("--soko-font",Math.max(9,Math.round(cellPx*0.62))+"px");
+  }
+}
+window.addEventListener("resize",fitBoards);
+window.addEventListener("orientationchange",function(){setTimeout(fitBoards,80)});
+if(window.visualViewport){
+  window.visualViewport.addEventListener("resize",fitBoards);
+  window.visualViewport.addEventListener("scroll",fitBoards);
+}
+Array.prototype.forEach.call(document.querySelectorAll(".howto"),function(d){
+  d.addEventListener("toggle",function(){requestAnimationFrame(fitBoards)});
+});
+
+/* ================= 标签页切换 ================= */
+var current="2048";
+Array.prototype.forEach.call($("tabs").children,function(b){
+  b.addEventListener("click",function(){
+    current=b.dataset.game;
+    Array.prototype.forEach.call($("tabs").children,function(x){
+      x.setAttribute("aria-selected",x===b?"true":"false")});
+    ["2048","memory","soko"].forEach(function(id){
+      $("game-"+id).classList.toggle("on",id===current)});
+    window.scrollTo(0,0);
+    requestAnimationFrame(fitBoards);
+  });
+});
+
+/* 滑动手势（2048 与推箱子共用） */
+function addSwipe(el,fn){
+  var sx=0,sy=0;
+  el.addEventListener("touchstart",function(e){
+    sx=e.touches[0].clientX;sy=e.touches[0].clientY},{passive:true});
+  el.addEventListener("touchend",function(e){
+    var dx=e.changedTouches[0].clientX-sx,dy=e.changedTouches[0].clientY-sy;
+    if(Math.max(Math.abs(dx),Math.abs(dy))<24)return;
+    fn(Math.abs(dx)>Math.abs(dy)?(dx>0?"right":"left"):(dy>0?"down":"up"));
+  },{passive:true});
+}
+
+/* ================= 2048 ================= */
+var g2048={n:4,grid:[],score:0,best:storeGet("brain2048Best",0),over:false,won:false,history:[]};
+function g2048BestKey(){return g2048.n===5?"brain2048Best5":"brain2048Best"}
+function g2048New(){
+  g2048.best=storeGet(g2048BestKey(),0);
+  g2048.grid=[];for(var i=0;i<g2048.n*g2048.n;i++)g2048.grid.push(0);
+  g2048.score=0;g2048.over=false;g2048.won=false;g2048.history=[];
+  g2048Spawn();g2048Spawn();g2048Render();
+  $("g2048-msg").textContent="";$("g2048-msg").className="msg";
+  fitBoards();
+}
+function g2048Spawn(){
+  var empty=[];g2048.grid.forEach(function(v,i){if(!v)empty.push(i)});
+  if(!empty.length)return -1;
+  var i=empty[Math.floor(Math.random()*empty.length)];
+  g2048.grid[i]=Math.random()<0.9?2:4;return i;
+}
+function g2048Render(newIdx){
+  var board=$("board2048");board.innerHTML="";
+  board.style.gridTemplateColumns="repeat("+g2048.n+",minmax(0,1fr))";
+  g2048.grid.forEach(function(v,i){
+    var d=document.createElement("div");
+    d.className="tile"+(v?(v<=2048?" v"+v:" big"):"")+(i===newIdx?" pop":"");
+    if(g2048.n===5)d.style.fontSize="clamp(15px,5.2vw,24px)";
+    d.textContent=v||"";
+    board.appendChild(d);
+  });
+  $("g2048-score").textContent=g2048.score;
+  if(g2048.score>g2048.best){g2048.best=g2048.score;storeSet(g2048BestKey(),g2048.best)}
+  $("g2048-best").textContent=g2048.best;
+  $("g2048-undo").disabled=!g2048.history.length;
+}
+function slideLine(line){
+  var arr=line.filter(function(v){return v}),out=[],gain=0;
+  for(var i=0;i<arr.length;i++){
+    if(i+1<arr.length&&arr[i]===arr[i+1]){out.push(arr[i]*2);gain+=arr[i]*2;i++}
+    else out.push(arr[i]);
+  }
+  while(out.length<g2048.n)out.push(0);
+  return{line:out,gain:gain};
+}
+function g2048Move(dir){
+  if(g2048.over)return;
+  var n=g2048.n;
+  var g=g2048.grid.slice(),moved=false,gain=0;
+  for(var k=0;k<n;k++){
+    var idx=[];
+    for(var j=0;j<n;j++){
+      if(dir==="left")idx.push(k*n+j);
+      else if(dir==="right")idx.push(k*n+(n-1-j));
+      else if(dir==="up")idx.push(j*n+k);
+      else idx.push((n-1-j)*n+k);
+    }
+    var res=slideLine(idx.map(function(i){return g[i]}));
+    gain+=res.gain;
+    idx.forEach(function(pos,j){if(g[pos]!==res.line[j])moved=true;g[pos]=res.line[j]});
+  }
+  if(!moved)return;
+  g2048.history.push({grid:g2048.grid.slice(),score:g2048.score,won:g2048.won});
+  if(g2048.history.length>200)g2048.history.shift();
+  g2048.grid=g;g2048.score+=gain;
+  var ni=g2048Spawn();
+  g2048Render(ni);
+  var msg=$("g2048-msg");
+  if(!g2048.won&&g2048.grid.indexOf(2048)>=0){
+    g2048.won=true;confetti();
+    msg.textContent="🎉 胜利！拼出 2048 了，可以继续冲更高分。";msg.className="msg good";
+  }
+  if(!g2048CanMove()){
+    g2048.over=true;g2048Render(-1);
+    msg.textContent="游戏结束！本局得分 "+g2048.score+"，点「新一局」再来，或撤销一步。";
+    msg.className="msg bad";
+  }
+}
+function g2048CanMove(){
+  var g=g2048.grid,n=g2048.n;
+  for(var i=0;i<n*n;i++){
+    if(!g[i])return true;
+    var r=Math.floor(i/n),c=i%n;
+    if(c<n-1&&g[i]===g[i+1])return true;
+    if(r<n-1&&g[i]===g[i+n])return true;
+  }
+  return false;
+}
+$("g2048-new").addEventListener("click",g2048New);
+Array.prototype.forEach.call($("g2048-size").querySelectorAll("[data-size]"),function(b){
+  b.addEventListener("click",function(){
+    g2048.n=+b.dataset.size;
+    Array.prototype.forEach.call($("g2048-size").querySelectorAll("[data-size]"),function(x){
+      x.setAttribute("aria-pressed",x===b?"true":"false")});
+    g2048New();
+  });
+});
+$("g2048-undo").addEventListener("click",function(){
+  var h=g2048.history.pop();if(!h)return;
+  g2048.grid=h.grid;g2048.score=h.score;g2048.won=h.won;g2048.over=false;
+  g2048Render(-1);
+  $("g2048-msg").textContent="已撤销一步。";$("g2048-msg").className="msg";
+});
+addSwipe($("board2048"),g2048Move);
+g2048New();
+
+/* ================= 记忆翻牌 ================= */
+var MEM_EMOJI=["🍎","🍌","🍇","🍓","🍊","🍉","🐶","🐱","🐼","🦊","🐸","🦁","🐵","🦄","🐙"];
+var MEM_DIFF={easy:{pairs:6,cols:3},medium:{pairs:8,cols:4},hard:{pairs:12,cols:4},expert:{pairs:15,cols:5}};
+var mem={diff:"easy",cards:[],open:[],matched:0,moves:0,lock:false,sec:0,timer:null,started:false};
+function memNew(){
+  var cfg=MEM_DIFF[mem.diff];
+  var faces=shuffle(MEM_EMOJI.slice()).slice(0,cfg.pairs);
+  mem.cards=shuffle(faces.concat(faces).map(function(f){return{face:f,state:"down"}}));
+  mem.open=[];mem.matched=0;mem.moves=0;mem.lock=false;mem.sec=0;mem.started=false;
+  if(mem.timer){clearInterval(mem.timer);mem.timer=null}
+  $("mem-time").textContent=0;
+  $("mem-msg").textContent="";$("mem-msg").className="msg";
+  memRender();fitBoards();
+}
+function memRender(){
+  var cfg=MEM_DIFF[mem.diff];
+  var board=$("mem-board");
+  board.className="memory c"+cfg.cols;board.innerHTML="";
+  mem.cards.forEach(function(card,i){
+    var b=document.createElement("button");
+    b.className="mcard"+(card.state!=="down"?" flipped":"")+(card.state==="matched"?" matched":"");
+    b.innerHTML='<span class="mcard-inner">'+
+      '<span class="mface back">？</span>'+
+      '<span class="mface front">'+card.face+'</span></span>';
+    b.setAttribute("aria-label",card.state==="down"?"未翻开的牌":"牌 "+card.face);
+    b.addEventListener("click",function(){memFlip(i)});
+    board.appendChild(b);
+  });
+  $("mem-moves").textContent=mem.moves;
+  $("mem-pairs").textContent=mem.matched+"/"+cfg.pairs;
+}
+function memFlip(i){
+  var card=mem.cards[i];
+  if(mem.lock||card.state!=="down")return;
+  if(!mem.started){
+    mem.started=true;
+    mem.timer=setInterval(function(){mem.sec++;$("mem-time").textContent=mem.sec},1000);
+  }
+  card.state="up";mem.open.push(i);memRender();
+  if(mem.open.length<2)return;
+  mem.moves++;
+  var a=mem.cards[mem.open[0]],b=mem.cards[mem.open[1]];
+  if(a.face===b.face){
+    a.state="matched";b.state="matched";mem.open=[];mem.matched++;
+    memRender();
+    if(mem.matched===MEM_DIFF[mem.diff].pairs){
+      clearInterval(mem.timer);mem.timer=null;confetti();
+      var msg=$("mem-msg");
+      msg.textContent="🎉 全部配对完成！步数 "+mem.moves+" 步，用时 "+mem.sec+" 秒。";
+      msg.className="msg good";
+    }
+  }else{
+    mem.lock=true;memRender();
+    setTimeout(function(){
+      a.state="down";b.state="down";mem.open=[];mem.lock=false;memRender();
+    },800);
+  }
+}
+Array.prototype.forEach.call($("mem-diff").querySelectorAll("[data-diff]"),function(b){
+  b.addEventListener("click",function(){
+    mem.diff=b.dataset.diff;
+    Array.prototype.forEach.call($("mem-diff").querySelectorAll("[data-diff]"),function(x){
+      x.setAttribute("aria-pressed",x===b?"true":"false")});
+    memNew();
+  });
+});
+$("mem-new").addEventListener("click",memNew);
+memNew();
+
+/* ================= 推箱子 ================= */
+var SOKO_LEVELS=[
+  ["######","#    #","# @$.#","#    #","######"],
+  ["#######","#     #","# .$  #","#  @  #","#  $ .#","#     #","#######"],
+  ["########","#      #","# .$#  #","#  @   #","#  $#$.#","# .    #","########"],
+  ["########","#  #   #","# $  $.#","#  ##  #","# .  @ #","#  $ . #","########"],
+  ["#########","#       #","# $ $ $ #","#   @   #","# . . . #","#       #","#########"],
+  ["##########","#        #","#  $  .  #","#   ##   #","# .  @ $ #","#   ##   #","#  $  .  #","#        #","##########"],
+  ["#########","#   #   #","# $ . $ #","#   @   #","# $ . . #","#       #","#########"],
+  ["#########","#       #","# $  $  #","#  ##   #","#  @  . #","# .  $ .#","#       #","#########"],
+  ["#########","#  #    #","#  $  . #","# ## @  #","#  $  . #","#  # $ .#","#       #","#########"],
+  ["##########","#        #","# $    . #","#   ##   #","# $    . #","#   ##   #","# $  @ . #","#        #","##########"],
+  ["##########","#    #   #","# $  #  .#","#    #   #","#  $    $#","#    #   #","# .  #  .#","#  @ #   #","##########"],
+  ["###########","#         #","# $  #  . #","#    #    #","#  $   $  #","#    @    #","#  .   .  #","#    #    #","# .  #  $ #","#         #","###########"],
+  ["##########","#        #","# $  # . #","#    #   #","#  $   $ #","#    @   #","# .  # . #","#        #","##########"],
+  ["##########","# .    . #","#  $  $  #","#   ##   #","#   @    #","#  $  $  #","# .    . #","##########"],
+  ["###########","#         #","# $  #  . #","#    #    #","#  $    . #","#    @    #","#  $  # . #","#    #    #","#         #","###########"],
+  ["###########","#         #","# $ $ $ $ #","#         #","# . . . . #","#    @    #","#         #","###########"],
+  ["###########","# @       #","#  #####  #","# $     . #","#  #####  #","# .     $ #","#  #####  #","# $     . #","#         #","###########"],
+  ["###########","# .     . #","#  $   $  #","#   ###   #","#    @    #","#   ###   #","#  $   $  #","# .     . #","###########"],
+  ["############","#     #    #","# $ $ # .  #","#     #    #","#  @      .#","#     #    #","# $ $ # .  #","#     # .  #","############"],
+  ["############","#          #","# $  ##  . #","#    ##    #","#  $    $  #","#     @    #","#  .    .  #","#    ##    #","# $  ##  . #","#          #","############"],
+  ["########","#      #","# $  . #","#  @   #","#  $ . #","#      #","########"],
+  ["#########","#       #","# . $   #","#   #   #","#   @ $ #","#   # . #","#       #","#########"],
+  ["#########","# . . . #","# $ $ $ #","#       #","#   @   #","#       #","#########"],
+  ["##########","#        #","# $    . #","#  ####  #","# $    . #","#  ####  #","# $  @ . #","#        #","##########"],
+  ["##########","#        #","# .  $   #","#        #","#   ##   #","#   @    #","#   ##   #","# .  $   #","#        #","##########"],
+  ["##########","# .    . #","#  $  $  #","#        #","#   @    #","#        #","#  $  $  #","# .    . #","##########"],
+  ["###########","#         #","# $     . #","#  #####  #","# .     $ #","#  #####  #","#    @    #","#         #","###########"],
+  ["###########","#    .    #","#    $    #","#         #","#. $ @ $ .#","#         #","#    $    #","#    .    #","###########"],
+  ["############","#          #","# $  $  $  #","#          #","# .  .  .  #","#     @    #","#  $     $ #","#          #","#  .     . #","############"],
+  ["############","#          #","#  $    $  #","#   ####   #","# .      . #","#    @     #","# .      . #","#   ####   #","#  $    $  #","#          #","############"],
+  ["#########","#       #","# $ # . #","#   #   #","# @   $ #","#   # . #","#       #","#########"],
+  ["##########","#        #","# . $  $.#","#        #","#   ##   #","#  @     #","#  $  .  #","#        #","##########"],
+  ["#########","#  . .  #","#  $ $  #","#       #","#   @   #","#  $ $  #","#  . .  #","#########"],
+  ["###########","#         #","#  #####  #","#  # $ .# #","#  #    # #","#  # $ .# #","#  ## ##  #","#    @    #","###########"],
+  ["##########","# .    . #","#  $  $  #","#        #","#  ####  #","#        #","#  $  $  #","# .    . #","#    @   #","##########"],
+  ["############","#          #","# $   ## . #","#     ##   #","#  $    $  #","#     @    #","#  .    .  #","#     ##   #","# $   ## . #","#          #","############"],
+  ["#########","# . . . #","#  # #  #","# $ $ $ #","#       #","#   @   #","#########"],
+  ["###########","# .     . #","#  $   $  #","#   ###   #","#    @    #","#   ###   #","#  $   $  #","# .     . #","###########"],
+  ["############","#          #","#  $  $  $ #","#          #","#  .  .  . #","#     @    #","#  $     $ #","#          #","#  .     . #","############"],
+  ["############","#          #","#  .    .  #","#  $    $  #","#  ##  ##  #","#     @    #","#  ##  ##  #","#  $    $  #","#  .    .  #","#          #","############"],
+  ["#########", "#    #  #", "#       #", "#   $  .#", "# $     #", "#    *  #", "#.#  @  #", "#########"],
+  ["##########", "#      # #", "#      + #", "#  . $ $ #", "#  #$    #", "#       .#", "#      # #", "##########"],
+  ["##########", "##    .  #", "##$@     #", "#  $  #  #", "#      $.#", "#.       #", "# $ .    #", "#        #", "##########"],
+  ["###########", "#  .    . #", "#   #     #", "# $$      #", "#  + #    #", "##   $    #", "# .    $  #", "#   #     #", "###########"],
+  ["###########", "##    #.  #", "#         #", "#       $ #", "##    $ @.#", "#  .    $ #", "# $       #", "#         #", "#    .  # #", "###########"],
+  ["############", "#        # #", "#      #.  #", "#   *      #", "#  $@   #  #", "#.     $ $ #", "#  .       #", "#     #$   #", "#  #     . #", "############"],
+  ["##########", "# #     .#", "#        #", "#      $$#", "#.$   #  #", "#       .#", "#  $@##  #", "#        #", "#  .#    #", "##########"],
+  ["############", "#   .      #", "#     $    #", "#.$@$  $ * #", "#    .#    #", "# #  #     #", "##         #", "#        . #", "#   #      #", "#          #", "############"],
+  ["###########", "#         #", "#        ##", "#.   $. $ #", "#     $   #", "##        #", "#    # .  #", "# $.$ #   #", "# @    #  #", "# .    #  #", "###########"],
+  ["############", "#   #.     #", "#   #  $ $ #", "# $        #", "#         .#", "# $ ##.@$  #", "# .  #     #", "#       $  #", "#          #", "#         ##", "# .     .  #", "############"]
+];
+var soko={level:0,walls:{},targets:{},boxes:{},player:0,cols:0,rows:0,
+          moves:0,pushes:0,history:[],done:false,
+          cleared:storeGet("brainSokoCleared",[])};
+function sokoLoad(lv){
+  soko.level=lv;
+  var map=SOKO_LEVELS[lv];
+  soko.rows=map.length;soko.cols=map[0].length;
+  soko.walls={};soko.targets={};soko.boxes={};
+  map.forEach(function(row,r){
+    row.split("").forEach(function(ch,c){
+      var i=r*soko.cols+c;
+      if(ch==="#")soko.walls[i]=1;
+      else if(ch===".")soko.targets[i]=1;
+      else if(ch==="$")soko.boxes[i]=1;
+      else if(ch==="@")soko.player=i;
+      else if(ch==="*"){soko.boxes[i]=1;soko.targets[i]=1}
+      else if(ch==="+"){soko.player=i;soko.targets[i]=1}
+    });
+  });
+  soko.moves=0;soko.pushes=0;soko.history=[];soko.done=false;
+  $("soko-msg").textContent="";$("soko-msg").className="msg";
+  $("soko-next").hidden=true;
+  sokoRender();sokoRenderLevels();fitBoards();
+}
+function sokoRenderLevels(){
+  var box=$("soko-levels");box.innerHTML="";
+  $("soko-total").textContent=SOKO_LEVELS.length;
+  SOKO_LEVELS.forEach(function(_,i){
+    var b=document.createElement("button");
+    b.textContent="第"+(i+1)+"关"+(soko.cleared.indexOf(i)>=0?" ✓":"");
+    b.setAttribute("aria-pressed",i===soko.level?"true":"false");
+    b.addEventListener("click",function(){sokoLoad(i)});
+    box.appendChild(b);
+  });
+  var cur=box.children[soko.level];
+  if(cur){
+    /* 只滚动关卡条本身，不用 scrollIntoView，避免把整页横向拖偏 */
+    setTimeout(function(){
+      box.scrollLeft=Math.max(0,cur.offsetLeft-(box.clientWidth-cur.clientWidth)/2);
+    },30);
+  }
+}
+function sokoRender(){
+  var board=$("soko-board");
+  board.style.gridTemplateColumns="repeat("+soko.cols+",minmax(0,1fr))";
+  board.innerHTML="";
+  for(var i=0;i<soko.rows*soko.cols;i++){
+    var d=document.createElement("div");
+    if(soko.walls[i]){d.className="scell wall"}
+    else{
+      d.className="scell";
+      if(soko.boxes[i])d.textContent=soko.targets[i]?"✅":"📦";
+      else if(i===soko.player){
+        d.textContent="🧑";
+        if(soko.targets[i])d.className+=" player-target";
+      }
+      else if(soko.targets[i])d.innerHTML='<span class="dotpt"></span>';
+    }
+    board.appendChild(d);
+  }
+  $("soko-level").textContent=soko.level+1;
+  $("soko-moves").textContent=soko.moves;
+  $("soko-pushes").textContent=soko.pushes;
+  $("soko-undo").disabled=!soko.history.length;
+}
+function sokoMove(dir){
+  if(soko.done)return;
+  var d={up:-soko.cols,down:soko.cols,left:-1,right:1}[dir];
+  var col=soko.player%soko.cols;
+  if((dir==="left"&&col===0)||(dir==="right"&&col===soko.cols-1))return;
+  var next=soko.player+d;
+  if(soko.walls[next])return;
+  var pushing=!!soko.boxes[next];
+  var beyond=next+d;
+  if(pushing){
+    var ncol=next%soko.cols;
+    if((dir==="left"&&ncol===0)||(dir==="right"&&ncol===soko.cols-1))return;
+    if(soko.walls[beyond]||soko.boxes[beyond])return;
+  }
+  soko.history.push({player:soko.player,boxes:Object.assign({},soko.boxes),
+                     moves:soko.moves,pushes:soko.pushes});
+  if(pushing){
+    delete soko.boxes[next];soko.boxes[beyond]=1;soko.pushes++;
+  }
+  soko.player=next;soko.moves++;
+  sokoRender();
+  var won=Object.keys(soko.boxes).every(function(i){return soko.targets[i]});
+  if(won){
+    soko.done=true;confetti();
+    if(soko.cleared.indexOf(soko.level)<0){
+      soko.cleared.push(soko.level);storeSet("brainSokoCleared",soko.cleared);
+    }
+    sokoRenderLevels();
+    var msg=$("soko-msg");
+    if(soko.level<SOKO_LEVELS.length-1){
+      msg.textContent="🎉 过关！第 "+(soko.level+1)+" 关完成，步数 "+soko.moves+"，推箱 "+soko.pushes+" 次。";
+      $("soko-next").hidden=false;
+    }else{
+      msg.textContent="🏆 全部 "+SOKO_LEVELS.length+" 关通关！最后一关步数 "+soko.moves+"，推箱 "+soko.pushes+" 次，太厉害了！";
+    }
+    msg.className="msg good";
+  }
+}
+$("soko-undo").addEventListener("click",function(){
+  var h=soko.history.pop();if(!h)return;
+  soko.player=h.player;soko.boxes=h.boxes;soko.moves=h.moves;soko.pushes=h.pushes;
+  soko.done=false;$("soko-next").hidden=true;
+  $("soko-msg").textContent="";sokoRender();
+});
+$("soko-restart").addEventListener("click",function(){sokoLoad(soko.level)});
+$("soko-next").addEventListener("click",function(){
+  if(soko.level<SOKO_LEVELS.length-1)sokoLoad(soko.level+1)});
+Array.prototype.forEach.call(document.querySelectorAll("#game-soko .dpad button"),function(b){
+  b.addEventListener("click",function(){sokoMove(b.dataset.dir)});
+});
+addSwipe($("soko-board"),sokoMove);
+sokoLoad(0);
+
+/* ================= 键盘 ================= */
+document.addEventListener("keydown",function(e){
+  var map={ArrowUp:"up",ArrowDown:"down",ArrowLeft:"left",ArrowRight:"right",
+           w:"up",s:"down",a:"left",d:"right",
+           W:"up",S:"down",A:"left",D:"right"};
+  var dir=map[e.key];
+  if(!dir)return;
+  if(current==="2048"){e.preventDefault();g2048Move(dir)}
+  else if(current==="soko"){e.preventDefault();sokoMove(dir)}
+});
+requestAnimationFrame(fitBoards);
+setTimeout(fitBoards,300);
+setTimeout(fitBoards,900);
+</script>
+</body>
+</html>
