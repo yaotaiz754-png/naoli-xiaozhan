@@ -29,7 +29,12 @@
     min-height:100vh;min-height:100svh;min-height:var(--app-h,100vh);
     padding:2px 8px 10px;
     padding:calc(2px + env(safe-area-inset-top)) 8px calc(10px + env(safe-area-inset-bottom))}
-  header{text-align:center;padding:0;flex:0 0 auto}
+  header{position:relative;text-align:center;padding:0;flex:0 0 auto;min-height:38px;
+    display:flex;align-items:center;justify-content:center}
+  .sound-btn{position:absolute;right:0;top:50%;transform:translateY(-50%);min-height:34px;
+    padding:4px 10px;border:1.5px solid var(--line);border-radius:999px;background:var(--panel);
+    font-size:13px;font-weight:800}
+  .sound-btn[aria-pressed="false"]{color:var(--muted)}
   header h1{margin:0;font-size:16px;font-weight:900;letter-spacing:.03em;line-height:1.25}
   header h1 .hl{color:var(--coral)}
   header p{display:none}
@@ -160,6 +165,7 @@
 <div class="wrap">
   <header>
     <h1>脑力<span class="hl">小站</span></h1>
+    <button type="button" class="sound-btn" id="sound-toggle" aria-pressed="true" aria-label="关闭音效">🔊 音效</button>
     <p style="display:none">三款经典益智小游戏，点开就能玩 · 手机触屏、电脑键盘都行</p>
   </header>
 
@@ -286,6 +292,151 @@ function confetti(){
 }
 function storeGet(k,fb){try{var v=localStorage.getItem(k);return v===null?fb:JSON.parse(v)}catch(e){return fb}}
 function storeSet(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+/* ================= 音效（WebAudio 纯代码合成，零外部音频文件） =================
+   三款游戏音色不同：2048 清脆木琴、记忆翻牌柔和铃音、推箱子低沉木质敲击。
+   AudioContext 在首次用户手势时创建并 resume（iOS 必须手势解锁）；
+   初始化阶段的程序调用因 actx 尚不存在而静默，不会误响。 */
+var soundOn=storeGet("brainSoundOn",true)!==false;
+var actx=null,masterGain=null,noiseBuf=null;
+var sfxStats={count:0,last:"",byName:{}};
+window.__sfxStats=sfxStats;
+function ensureAudio(){
+  try{
+    if(!actx){
+      var AC=window.AudioContext||window.webkitAudioContext;
+      if(!AC)return null;
+      actx=new AC();
+      masterGain=actx.createGain();masterGain.gain.value=0.9;
+      if(actx.createDynamicsCompressor){
+        var comp=actx.createDynamicsCompressor();
+        comp.threshold.value=-18;comp.ratio.value=8;
+        masterGain.connect(comp);comp.connect(actx.destination);
+      }else masterGain.connect(actx.destination);
+    }
+    if(actx.state==="suspended"&&actx.resume)actx.resume();
+    return actx;
+  }catch(e){return null}
+}
+["pointerdown","touchstart","mousedown","keydown"].forEach(function(ev){
+  document.addEventListener(ev,function(){if(soundOn)ensureAudio()},{passive:true});
+});
+function sfxMark(name){
+  if(!soundOn||!actx)return false;
+  if(actx.state==="suspended"&&actx.resume)actx.resume();
+  sfxStats.count++;sfxStats.last=name;
+  sfxStats.byName[name]=(sfxStats.byName[name]||0)+1;
+  return true;
+}
+/* 每个音效独立 gain 包络，快速连按可叠加不爆音（主通道另有压缩器兜底） */
+function sTone(freq,dur,type,vol,delay,freqEnd){
+  if(!soundOn||!actx)return;
+  try{
+    var t0=actx.currentTime+(delay||0);
+    var o=actx.createOscillator(),g=actx.createGain();
+    o.type=type||"sine";
+    o.frequency.setValueAtTime(freq,t0);
+    if(freqEnd)o.frequency.exponentialRampToValueAtTime(Math.max(30,freqEnd),t0+dur);
+    g.gain.setValueAtTime(0.0001,t0);
+    g.gain.exponentialRampToValueAtTime(vol||0.12,t0+0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001,t0+dur);
+    o.connect(g);g.connect(masterGain);
+    o.start(t0);o.stop(t0+dur+0.03);
+  }catch(e){}
+}
+function sNoise(dur,vol,filterFreq,filterType,delay){
+  if(!soundOn||!actx)return;
+  try{
+    if(!noiseBuf){
+      noiseBuf=actx.createBuffer(1,Math.floor(actx.sampleRate*0.5),actx.sampleRate);
+      var data=noiseBuf.getChannelData(0);
+      for(var i=0;i<data.length;i++)data[i]=Math.random()*2-1;
+    }
+    var t0=actx.currentTime+(delay||0);
+    var src=actx.createBufferSource();src.buffer=noiseBuf;src.loop=true;
+    var f=actx.createBiquadFilter();f.type=filterType||"lowpass";f.frequency.value=filterFreq||800;
+    var g=actx.createGain();
+    g.gain.setValueAtTime(0.0001,t0);
+    g.gain.exponentialRampToValueAtTime(vol||0.08,t0+0.006);
+    g.gain.exponentialRampToValueAtTime(0.0001,t0+dur);
+    src.connect(f);f.connect(g);g.connect(masterGain);
+    src.start(t0);src.stop(t0+dur+0.03);
+  }catch(e){}
+}
+function bell(freq,delay,vol){ /* 翻牌铃音：基频 + 高泛音 */
+  sTone(freq,0.38,"sine",vol||0.13,delay);
+  sTone(freq*2.76,0.16,"sine",(vol||0.13)*0.28,delay);
+}
+function xylo(freq,delay,vol){ /* 2048 木琴：基频 + 二倍频 */
+  sTone(freq,0.2,"sine",vol||0.16,delay);
+  sTone(freq*2,0.09,"triangle",(vol||0.16)*0.3,delay);
+}
+function wood(freq,delay,vol){ /* 推箱子木质敲击 */
+  sTone(freq,0.09,"triangle",vol||0.12,delay,freq*0.72);
+  sNoise(0.045,(vol||0.12)*0.7,520,"lowpass",delay);
+}
+/* 通用轻点击（切标签、按钮、重开、撤销、选关） */
+function sfxClick(){if(!sfxMark("click"))return;
+  sTone(740,0.05,"triangle",0.06);sTone(1108,0.04,"sine",0.03,0.012)}
+/* ---- 2048 ---- */
+function sfx2048Slide(){if(!sfxMark("2048-slide"))return;
+  sNoise(0.07,0.09,950,"lowpass");sTone(330,0.07,"sine",0.045,0,185)}
+function sfx2048Merge(value){ /* 合并 pop，音高随数字升高 */
+  if(!sfxMark("2048-merge"))return;
+  var scale=[523,587,659,784,880,1047,1175,1319,1568,1760,2093,2349];
+  var step=Math.round(Math.log(value)/Math.LN2)-1;
+  if(step<0)step=0;if(step>scale.length-1)step=scale.length-1;
+  xylo(scale[step],0.04,0.17);
+}
+function sfx2048Bump(){if(!sfxMark("2048-bump"))return;
+  sTone(118,0.1,"sine",0.13,0,72);sNoise(0.06,0.06,320,"lowpass")}
+function sfx2048Win(delay){if(!sfxMark("2048-win"))return;
+  [523,659,784,1047,1319].forEach(function(f,i){xylo(f,(delay||0)+i*0.09,0.16)})}
+function sfx2048Over(delay){if(!sfxMark("2048-over"))return;
+  [392,330,262,196].forEach(function(f,i){sTone(f,0.22,"triangle",0.11,(delay||0)+i*0.14)})}
+/* ---- 记忆翻牌 ---- */
+function sfxMemFlip(){if(!sfxMark("mem-flip"))return;
+  sNoise(0.04,0.055,3400,"highpass");sTone(1568,0.06,"sine",0.045)}
+function sfxMemBump(){if(!sfxMark("mem-bump"))return;sTone(262,0.08,"sine",0.06,0,220)}
+function sfxMemMatch(){if(!sfxMark("mem-match"))return;bell(880,0.05,0.13);bell(1319,0.16,0.13)}
+function sfxMemMiss(){if(!sfxMark("mem-miss"))return;
+  sTone(392,0.16,"sine",0.09,0.22,311);sTone(311,0.18,"sine",0.07,0.36,262)}
+function sfxMemComplete(){if(!sfxMark("mem-complete"))return;
+  [523,587,659,784,880,1047].forEach(function(f,i){bell(f,0.35+i*0.11,0.13)})}
+/* ---- 推箱子 ---- */
+function sfxSokoStep(alt){if(!sfxMark("soko-step"))return;wood(alt?172:152,0,0.11)}
+function sfxSokoPush(){if(!sfxMark("soko-push"))return;
+  sNoise(0.15,0.13,420,"lowpass");sTone(98,0.15,"triangle",0.1,0,74)}
+function sfxSokoOn(){if(!sfxMark("soko-on-target"))return;
+  sTone(1568,0.28,"sine",0.13,0.09);sTone(2093,0.2,"sine",0.06,0.09)}
+function sfxSokoOff(){if(!sfxMark("soko-off-target"))return;sTone(440,0.13,"sine",0.07,0.09,349)}
+function sfxSokoBump(){if(!sfxMark("soko-bump"))return;
+  wood(88,0,0.16);sTone(72,0.11,"sine",0.12,0,50)}
+function sfxSokoWin(allClear){ /* 号角式上行，明亮三角波+低八度，与翻牌铃音区分 */
+  if(!sfxMark(allClear?"soko-all-clear":"soko-win"))return;
+  var notes=allClear?[523,659,784,1047,784,1047,1319]:[523,659,784,1047];
+  notes.forEach(function(f,i){
+    var dur=(i===notes.length-1)?0.5:0.22;
+    sTone(f,dur,"triangle",0.14,0.28+i*0.13);
+    sTone(f,dur,"sawtooth",0.035,0.28+i*0.13);
+    sTone(f/2,dur,"sine",0.07,0.28+i*0.13);
+  });
+}
+/* 静音开关（默认开，状态存 localStorage） */
+function renderSoundBtn(){
+  var b=$("sound-toggle");if(!b)return;
+  b.textContent=soundOn?"🔊 音效":"🔇 静音";
+  b.setAttribute("aria-pressed",soundOn?"true":"false");
+  b.setAttribute("aria-label",soundOn?"关闭音效":"打开音效");
+}
+renderSoundBtn();
+$("sound-toggle").addEventListener("click",function(){
+  soundOn=!soundOn;storeSet("brainSoundOn",soundOn);renderSoundBtn();
+  if(soundOn){ensureAudio();sfxClick()}
+});
+Array.prototype.forEach.call(document.querySelectorAll(".howto summary"),function(sm){
+  sm.addEventListener("click",function(){sfxClick()});
+});
+
 
 /* 按实际可视高度适配：棋盘尺寸取「可用宽高里更紧的一边」，保证一屏放下、操作区不被挡 */
 function appHeight(){
@@ -368,6 +519,7 @@ if(window.ResizeObserver){
 var current="2048";
 Array.prototype.forEach.call($("tabs").children,function(b){
   b.addEventListener("click",function(){
+    sfxClick();
     current=b.dataset.game;
     Array.prototype.forEach.call($("tabs").children,function(x){
       x.setAttribute("aria-selected",x===b?"true":"false")});
@@ -400,6 +552,7 @@ function addSwipe(el,fn){
 var g2048={n:4,grid:[],score:0,best:storeGet("brain2048Best",0),over:false,won:false,history:[]};
 function g2048BestKey(){return g2048.n===5?"brain2048Best5":"brain2048Best"}
 function g2048New(){
+  sfxClick();
   g2048.best=storeGet(g2048BestKey(),0);
   g2048.grid=[];for(var i=0;i<g2048.n*g2048.n;i++)g2048.grid.push(0);
   g2048.score=0;g2048.over=false;g2048.won=false;g2048.history=[];
@@ -430,18 +583,19 @@ function g2048Render(newIdx){
   $("g2048-undo").disabled=!g2048.history.length;
 }
 function slideLine(line){
-  var arr=line.filter(function(v){return v}),out=[],gain=0;
+  var arr=line.filter(function(v){return v}),out=[],gain=0,maxMerge=0;
   for(var i=0;i<arr.length;i++){
-    if(i+1<arr.length&&arr[i]===arr[i+1]){out.push(arr[i]*2);gain+=arr[i]*2;i++}
+    if(i+1<arr.length&&arr[i]===arr[i+1]){out.push(arr[i]*2);gain+=arr[i]*2;
+      if(arr[i]*2>maxMerge)maxMerge=arr[i]*2;i++}
     else out.push(arr[i]);
   }
   while(out.length<g2048.n)out.push(0);
-  return{line:out,gain:gain};
+  return{line:out,gain:gain,maxMerge:maxMerge};
 }
 function g2048Move(dir){
-  if(g2048.over)return;
+  if(g2048.over){sfx2048Bump();return}
   var n=g2048.n;
-  var g=g2048.grid.slice(),moved=false,gain=0;
+  var g=g2048.grid.slice(),moved=false,gain=0,maxMerge=0;
   for(var k=0;k<n;k++){
     var idx=[];
     for(var j=0;j<n;j++){
@@ -451,22 +605,25 @@ function g2048Move(dir){
       else idx.push((n-1-j)*n+k);
     }
     var res=slideLine(idx.map(function(i){return g[i]}));
-    gain+=res.gain;
+    gain+=res.gain;if(res.maxMerge>maxMerge)maxMerge=res.maxMerge;
     idx.forEach(function(pos,j){if(g[pos]!==res.line[j])moved=true;g[pos]=res.line[j]});
   }
-  if(!moved)return;
+  if(!moved){sfx2048Bump();return}
   g2048.history.push({grid:g2048.grid.slice(),score:g2048.score,won:g2048.won});
   if(g2048.history.length>200)g2048.history.shift();
   g2048.grid=g;g2048.score+=gain;
   var ni=g2048Spawn();
   g2048Render(ni);
+  sfx2048Slide();
+  if(maxMerge)sfx2048Merge(maxMerge);
   var msg=$("g2048-msg");
+  var newlyWon=false;
   if(!g2048.won&&g2048.grid.indexOf(2048)>=0){
-    g2048.won=true;confetti();
+    g2048.won=true;newlyWon=true;confetti();sfx2048Win(0.18);
     msg.textContent="🎉 胜利！拼出 2048 了，可以继续冲更高分。";msg.className="msg good";
   }
   if(!g2048CanMove()){
-    g2048.over=true;g2048Render(-1);
+    g2048.over=true;g2048Render(-1);sfx2048Over(newlyWon?0.75:0.18);
     msg.textContent="游戏结束！本局得分 "+g2048.score+"，点「新一局」再来，或撤销一步。";
     msg.className="msg bad";
   }
@@ -493,6 +650,7 @@ Array.prototype.forEach.call($("g2048-size").querySelectorAll("[data-size]"),fun
 });
 $("g2048-undo").addEventListener("click",function(){
   var h=g2048.history.pop();if(!h)return;
+  sfxClick();
   g2048.grid=h.grid;g2048.score=h.score;g2048.won=h.won;g2048.over=false;
   g2048Render(-1);
   $("g2048-msg").textContent="已撤销一步。";$("g2048-msg").className="msg";
@@ -504,6 +662,7 @@ var MEM_EMOJI=["🍎","🍌","🍇","🍓","🍊","🍉","🐶","🐱","🐼","�
 var MEM_DIFF={easy:{pairs:6,cols:3},medium:{pairs:8,cols:4},hard:{pairs:12,cols:4},expert:{pairs:15,cols:5}};
 var mem={diff:"easy",cards:[],open:[],matched:0,moves:0,lock:false,sec:0,timer:null,started:false};
 function memNew(){
+  sfxClick();
   var cfg=MEM_DIFF[mem.diff];
   var faces=shuffle(MEM_EMOJI.slice()).slice(0,cfg.pairs);
   mem.cards=shuffle(faces.concat(faces).map(function(f){return{face:f,state:"down"}}));
@@ -533,27 +692,29 @@ function memRender(){
 }
 function memFlip(i){
   var card=mem.cards[i];
-  if(mem.lock||card.state!=="down")return;
+  if(mem.lock||card.state!=="down"){sfxMemBump();return}
   if(!mem.started){
     mem.started=true;
     mem.timer=setInterval(function(){mem.sec++;$("mem-time").textContent=mem.sec},1000);
   }
+  sfxMemFlip();
   card.state="up";mem.open.push(i);memRender();
   if(mem.open.length<2)return;
   mem.moves++;
   var a=mem.cards[mem.open[0]],b=mem.cards[mem.open[1]];
   if(a.face===b.face){
     a.state="matched";b.state="matched";mem.open=[];mem.matched++;
+    sfxMemMatch();
     memRender();
     if(mem.matched===MEM_DIFF[mem.diff].pairs){
-      clearInterval(mem.timer);mem.timer=null;confetti();
+      clearInterval(mem.timer);mem.timer=null;confetti();sfxMemComplete();
       var msg=$("mem-msg");
       msg.textContent="🎉 全部配对完成！步数 "+mem.moves+" 步，用时 "+mem.sec+" 秒。";
       msg.className="msg good";
       fitBoards();
     }
   }else{
-    mem.lock=true;memRender();
+    mem.lock=true;sfxMemMiss();memRender();
     setTimeout(function(){
       a.state="down";b.state="down";mem.open=[];mem.lock=false;memRender();
     },800);
@@ -636,6 +797,7 @@ var soko={level:0,walls:{},targets:{},boxes:{},player:0,cols:0,rows:0,
           moves:0,pushes:0,history:[],done:false,
           cleared:storeGet("brainSokoCleared",[])};
 function sokoLoad(lv){
+  sfxClick();
   soko.level=lv;
   var map=SOKO_LEVELS[lv];
   soko.rows=map.length;soko.cols=map[0].length;
@@ -699,19 +861,21 @@ function sokoRender(){
   $("soko-undo").disabled=!soko.history.length;
 }
 function sokoMove(dir){
-  if(soko.done)return;
+  if(soko.done){sfxSokoBump();return}
   var d={up:-soko.cols,down:soko.cols,left:-1,right:1}[dir];
   var col=soko.player%soko.cols;
-  if((dir==="left"&&col===0)||(dir==="right"&&col===soko.cols-1))return;
+  if((dir==="left"&&col===0)||(dir==="right"&&col===soko.cols-1)){sfxSokoBump();return}
   var next=soko.player+d;
-  if(soko.walls[next])return;
+  if(soko.walls[next]){sfxSokoBump();return}
   var pushing=!!soko.boxes[next];
   var beyond=next+d;
   if(pushing){
     var ncol=next%soko.cols;
-    if((dir==="left"&&ncol===0)||(dir==="right"&&ncol===soko.cols-1))return;
-    if(soko.walls[beyond]||soko.boxes[beyond])return;
+    if((dir==="left"&&ncol===0)||(dir==="right"&&ncol===soko.cols-1)){sfxSokoBump();return}
+    if(soko.walls[beyond]||soko.boxes[beyond]){sfxSokoBump();return}
   }
+  var wasOnTarget=pushing&&!!soko.targets[next];
+  var willOnTarget=pushing&&!!soko.targets[beyond];
   soko.history.push({player:soko.player,boxes:Object.assign({},soko.boxes),
                      moves:soko.moves,pushes:soko.pushes});
   if(pushing){
@@ -719,9 +883,12 @@ function sokoMove(dir){
   }
   soko.player=next;soko.moves++;
   sokoRender();
+  if(pushing)sfxSokoPush();else sfxSokoStep(soko.moves%2===0);
+  if(willOnTarget&&!wasOnTarget)sfxSokoOn();
+  else if(wasOnTarget&&!willOnTarget)sfxSokoOff();
   var won=Object.keys(soko.boxes).every(function(i){return soko.targets[i]});
   if(won){
-    soko.done=true;confetti();
+    soko.done=true;confetti();sfxSokoWin(soko.level>=SOKO_LEVELS.length-1);
     if(soko.cleared.indexOf(soko.level)<0){
       soko.cleared.push(soko.level);storeSet("brainSokoCleared",soko.cleared);
     }
@@ -739,6 +906,7 @@ function sokoMove(dir){
 }
 $("soko-undo").addEventListener("click",function(){
   var h=soko.history.pop();if(!h)return;
+  sfxClick();
   soko.player=h.player;soko.boxes=h.boxes;soko.moves=h.moves;soko.pushes=h.pushes;
   soko.done=false;$("soko-next").hidden=true;
   $("soko-msg").textContent="";sokoRender();
