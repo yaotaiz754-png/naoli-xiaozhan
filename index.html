@@ -27,41 +27,45 @@
     font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",system-ui,sans-serif}
   .wrap{max-width:540px;width:100%;margin:0 auto;display:flex;flex-direction:column;justify-content:flex-start;
     min-height:100svh;min-height:var(--app-h,100svh);
-    padding:calc(4px + env(safe-area-inset-top)) 10px calc(28px + env(safe-area-inset-bottom))}
-  header{text-align:center;padding:0 0 4px;flex:0 0 auto}
-  header h1{margin:0;font-size:19px;font-weight:900;letter-spacing:.03em}
+    padding:calc(2px + env(safe-area-inset-top)) 8px calc(10px + env(safe-area-inset-bottom))}
+  header{text-align:center;padding:0;flex:0 0 auto}
+  header h1{margin:0;font-size:16px;font-weight:900;letter-spacing:.03em;line-height:1.25}
   header h1 .hl{color:var(--coral)}
   header p{display:none}
 
-  /* 顶部标签页 */
-  .tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:8px;flex:0 0 auto}
-  .tab{border:2px solid var(--line);background:var(--panel);border-radius:13px;padding:6px 4px;
+  /* 顶部标签页：单行紧凑，副标题只在宽屏显示，棋盘尽量靠上 */
+  .tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:6px;flex:0 0 auto}
+  .tab{border:2px solid var(--line);background:var(--panel);border-radius:12px;padding:5px 4px;min-height:38px;
     font-weight:900;font-size:14px;transition:transform .15s,border-color .15s}
-  .tab small{display:block;font-weight:400;font-size:11px;color:var(--muted);margin-top:1px}
+  .tab small{display:none;font-weight:400;font-size:11px;color:var(--muted);margin-top:1px}
+  @media (min-width:560px){.tab small{display:block}.tab{min-height:44px}}
   .tab:hover{transform:translateY(-2px)}
   .tab[aria-selected="true"]{border-color:var(--ink);box-shadow:var(--shadow)}
   .tab .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:1px}
 
   .stage{background:var(--panel);border:1.5px solid var(--line);border-radius:20px;
-    box-shadow:var(--shadow);padding:8px 10px 10px;flex:0 0 auto;display:flex;flex-direction:column}
+    box-shadow:var(--shadow);padding:5px 8px 6px;flex:0 0 auto;display:flex;flex-direction:column}
+  /* 记忆翻牌难度按钮单排四格，不再折两行把棋盘顶下去 */
+  #mem-diff{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+  #mem-diff .btn{padding:6px 2px;font-size:13px;white-space:nowrap}
   .game{display:none}
   .game.on{display:flex;flex-direction:column;flex:0 0 auto;animation:fade .25s ease}
   @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
   @media (prefers-reduced-motion:reduce){.game.on{animation:none}.tab{transition:none}.mcard-inner{transition:none!important}}
   /* 游戏名已在顶部标签里，不再重复占一行，把棋盘往上提 */
   .game h2{display:none}
-  .toolbar{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:6px 0}
-  .btn{border:1.5px solid var(--line);background:var(--panel2);border-radius:999px;padding:6px 14px;
-    font-size:14px;font-weight:700}
+  .toolbar{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:2px 0}
+  .btn{border:1.5px solid var(--line);background:var(--panel2);border-radius:999px;padding:5px 12px;
+    font-size:13px;font-weight:700;min-height:38px}
   .btn:hover{border-color:var(--teal)}
   .btn.primary{background:var(--teal);border-color:var(--teal);color:#fff}
   .btn.primary:hover{background:var(--teal-d)}
   .btn[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
   .btn:disabled{opacity:.45;cursor:default}
-  .scorebar{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:6px 0 4px;flex:0 0 auto}
-  .chip{background:var(--panel2);border:1.5px solid var(--line);border-radius:12px;padding:3px 10px;font-size:13px}
-  .chip b{font-size:15px;margin-left:4px;font-variant-numeric:tabular-nums}
-  .msg{min-height:22px;text-align:center;font-weight:800;font-size:15px;margin:4px 0 2px}
+  .scorebar{display:flex;flex-wrap:wrap;gap:5px;justify-content:center;margin:2px 0 1px;flex:0 0 auto}
+  .chip{background:var(--panel2);border:1.5px solid var(--line);border-radius:11px;padding:2px 9px;font-size:12px}
+  .chip b{font-size:14px;margin-left:4px;font-variant-numeric:tabular-nums}
+  .msg{min-height:19px;text-align:center;font-weight:800;font-size:14px;margin:2px 0 1px;line-height:1.35}
   .tip{margin:6px 0 0;text-align:center;color:var(--muted);font-size:12px;line-height:1.45}
   .msg.good{color:var(--teal)} .msg.bad{color:var(--coral)}
   .howto{margin-top:6px;background:var(--panel2);border:1.5px solid var(--line);border-radius:14px;
@@ -73,7 +77,11 @@
   .howto p{margin:4px 0}
   /* 棋盘紧跟计分行、操作区紧贴棋盘下方，不再被撑到屏幕底部 */
   .play{flex:0 0 auto;width:100%;display:flex;align-items:flex-start;justify-content:center;padding-top:4px}
-  .controls{flex:0 0 auto;border-top:1px solid var(--line);padding-top:6px;margin-top:8px;background:var(--panel)}
+  /* 操作区吸底常驻：页面怎么滚、微信底栏怎么变，按钮永远露在屏幕内，不会被挡住 */
+  .controls{flex:0 0 auto;border-top:1px solid var(--line);padding-top:5px;margin-top:6px;background:var(--panel);
+    position:sticky;bottom:0;z-index:6;
+    padding-bottom:calc(5px + env(safe-area-inset-bottom));
+    box-shadow:0 -6px 14px rgba(23,53,46,.07)}
   /* 方向键改单排四键，省出一行高度给棋盘，操作区不再被挤到屏幕外 */
   .dpad{display:grid;grid-template-columns:repeat(4,54px);gap:6px;margin:6px auto 4px;justify-content:center}
   .dpad button{height:44px;border-radius:14px;border:1.5px solid var(--line);background:var(--panel2);
@@ -113,14 +121,16 @@
   @media (prefers-color-scheme:dark){.mcard.matched .mface.front{background:#173d33}}
 
   /* 推箱子 */
-  .levels{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:7px;justify-content:flex-start;
-    margin:6px 0 2px;padding:2px 2px 6px;-webkit-overflow-scrolling:touch;flex:0 0 auto}
-  .levels button{flex:0 0 auto;min-width:58px;min-height:38px;border:1.5px solid var(--line);background:var(--panel2);
-    border-radius:12px;padding:4px 8px;font-weight:800;font-size:13px}
+  .levels{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:6px;justify-content:flex-start;
+    margin:3px 0 1px;padding:1px 2px 3px;-webkit-overflow-scrolling:touch;flex:0 0 auto;
+    scrollbar-width:none}
+  .levels::-webkit-scrollbar{display:none}
+  .levels button{flex:0 0 auto;min-width:54px;min-height:32px;border:1.5px solid var(--line);background:var(--panel2);
+    border-radius:11px;padding:3px 7px;font-weight:800;font-size:12px}
   .levels button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
   /* minmax(0,1fr) 是关键：格子能真正缩小，大关卡棋盘不会再撑破屏幕把操作区挤下去 */
   .soko{display:grid;gap:3px;width:100%;max-width:100%;touch-action:none}
-  .scell{aspect-ratio:1;min-width:0;min-height:0;overflow:hidden;border-radius:7px;display:flex;align-items:center;justify-content:center;
+  .scell{min-width:0;min-height:0;overflow:hidden;border-radius:7px;display:flex;align-items:center;justify-content:center;
     background:var(--floor);font-size:var(--soko-font,20px);line-height:1;position:relative}
   .scell.wall{background:var(--wall);box-shadow:inset 0 -4px 0 rgba(0,0,0,.22)}
   .scell .dotpt{width:34%;height:34%;border-radius:50%;background:#f08a1d;
@@ -219,7 +229,7 @@
       <h2>推箱子</h2>
       <div class="levels" id="soko-levels" aria-label="选择关卡"></div>
       <div class="scorebar">
-        <span class="chip">第<b id="soko-level">1</b>关 / 共<b id="soko-total">50</b>关</span>
+        <span class="chip">第<b id="soko-level">1</b>关 / 共<b id="soko-total">60</b>关</span>
         <span class="chip">步数<b id="soko-moves">0</b></span>
         <span class="chip">推箱<b id="soko-pushes">0</b>次</span>
       </div>
@@ -239,7 +249,7 @@
       </div>
       <details class="howto">
         <summary>玩法说明</summary>
-        <p>推动 🧑 把所有 📦 箱子推到橙色圆点上，箱子到位会变成 ✅，全部到位即过关，一共 50 关（本次新增第 41–50 关，难度更高）。</p>
+        <p>推动 🧑 把所有 📦 箱子推到橙色圆点上，箱子到位会变成 ✅，全部到位即过关，一共 60 关（本次新增第 51–60 关）。</p>
         <p>用方向键 / WASD、手指滑动或屏幕方向按钮移动。箱子只能推不能拉，推到墙角就出不来了——可以用「撤销」或「重开本关」。过关的关卡会打勾并记住。</p>
       </details>
     </section>
@@ -279,20 +289,21 @@ function fitBoards(){
   if(!play)return;
   var pw=play.clientWidth;
   if(pw<50)return;
-  /* 量出棋盘以外实际占的高度（标题、标签、计分、操作区），
-     棋盘只用剩下的高度，底部留 24px 间距，操作区完整显示在棋盘下方 */
-  var used=18;
-  var header=document.querySelector("header"),tabs=$("tabs");
-  if(header)used+=header.offsetHeight;
-  if(tabs)used+=tabs.offsetHeight;
-  Array.prototype.forEach.call(game.children,function(el){
-    if(el===play||el.classList.contains("howto"))return;
-    var cs=getComputedStyle(el);
-    used+=el.offsetHeight+(parseFloat(cs.marginTop)||0)+(parseFloat(cs.marginBottom)||0);
-  });
-  used+=24;
-  var availH=vh-used-24;
-  if(availH<180)availH=180;
+  /* 直接量棋盘顶边在页面中的位置和操作区高度：
+     棋盘可用高度 = 可视高度 - 棋盘顶边 - 操作区 - 底部预留，
+     这样不管标题/按钮占几行，操作区都完整露在屏幕内 */
+  var boardTop=play.getBoundingClientRect().top+window.scrollY
+    +(parseFloat(getComputedStyle(play).paddingTop)||0);
+  var controls=game.querySelector(".controls");
+  var below=0;
+  if(controls){
+    var cs=getComputedStyle(controls);
+    below=controls.offsetHeight+(parseFloat(cs.marginTop)||0);
+  }
+  /* 底部只预留舞台下边距 6 + 页面下边距 10；操作区已吸底常驻，
+     玩法说明在操作区下方滚动查看，不再挤占棋盘高度 */
+  var availH=vh-boardTop-below-16;
+  if(availH<150)availH=150;
   if(current==="2048"){
     $("board2048").style.width=Math.min(pw,availH,400)+"px";
   }else if(current==="memory"&&typeof mem!=="undefined"){
@@ -307,20 +318,34 @@ function fitBoards(){
     var w2=Math.min(pw,wByH,soko.cols*54);
     var board=$("soko-board");
     board.style.width=w2+"px";
+    /* 棋盘宽高比锁定为列数:行数，格子永远是正方形，比例不随屏幕变形 */
+    board.style.aspectRatio=soko.cols+" / "+soko.rows;
+    board.style.gridTemplateRows="repeat("+soko.rows+",minmax(0,1fr))";
     /* 图标字号随格子大小走，格子小时图标同步缩小，不撑破格子 */
     var cellPx=(w2-gap*(soko.cols-1))/soko.cols;
     board.style.setProperty("--soko-font",Math.max(9,Math.round(cellPx*0.62))+"px");
   }
 }
 window.addEventListener("resize",fitBoards);
+window.addEventListener("load",fitBoards);
 window.addEventListener("orientationchange",function(){setTimeout(fitBoards,80)});
 if(window.visualViewport){
+  /* 只听 resize（微信工具栏收起/展开时触发）；不听 scroll，避免滚动时棋盘跳动 */
   window.visualViewport.addEventListener("resize",fitBoards);
-  window.visualViewport.addEventListener("scroll",fitBoards);
 }
 Array.prototype.forEach.call(document.querySelectorAll(".howto"),function(d){
   d.addEventListener("toggle",function(){requestAnimationFrame(fitBoards)});
 });
+/* 操作区高度变化（提示语换行、「下一关」出现）时立刻重算棋盘，
+   吸底按钮不会把棋盘顶出屏幕 */
+if(window.ResizeObserver){
+  var fitQueued=false;
+  var ro=new ResizeObserver(function(){
+    if(fitQueued)return;fitQueued=true;
+    requestAnimationFrame(function(){fitQueued=false;fitBoards()});
+  });
+  Array.prototype.forEach.call(document.querySelectorAll(".controls"),function(c){ro.observe(c)});
+}
 
 /* ================= 标签页切换 ================= */
 var current="2048";
@@ -332,7 +357,10 @@ Array.prototype.forEach.call($("tabs").children,function(b){
     ["2048","memory","soko"].forEach(function(id){
       $("game-"+id).classList.toggle("on",id===current)});
     window.scrollTo(0,0);
+    /* 同步算一次再补两帧：切标签瞬间棋盘就到位，不等下一帧 */
+    fitBoards();
     requestAnimationFrame(fitBoards);
+    setTimeout(fitBoards,80);
   });
 });
 
@@ -421,6 +449,7 @@ function g2048Move(dir){
     msg.textContent="游戏结束！本局得分 "+g2048.score+"，点「新一局」再来，或撤销一步。";
     msg.className="msg bad";
   }
+  fitBoards();
 }
 function g2048CanMove(){
   var g=g2048.grid,n=g2048.n;
@@ -500,6 +529,7 @@ function memFlip(i){
       var msg=$("mem-msg");
       msg.textContent="🎉 全部配对完成！步数 "+mem.moves+" 步，用时 "+mem.sec+" 秒。";
       msg.className="msg good";
+      fitBoards();
     }
   }else{
     mem.lock=true;memRender();
@@ -556,11 +586,11 @@ var SOKO_LEVELS=[
   ["#########","#  . .  #","#  $ $  #","#       #","#   @   #","#  $ $  #","#  . .  #","#########"],
   ["###########","#         #","#  #####  #","#  # $ .# #","#  #    # #","#  # $ .# #","#  ## ##  #","#    @    #","###########"],
   ["##########","# .    . #","#  $  $  #","#        #","#  ####  #","#        #","#  $  $  #","# .    . #","#    @   #","##########"],
+  ["############","#     .    #","#     $    #","#  ####    #","#          #","# $      $ #","#    @     #","#  .    .  #","#          #","############"],
+  ["###########","# .     . #","#         #","#  $   $  #","#   ###   #","#    @    #","#   ###   #","#  $   $  #","#         #","# .     . #","###########"],
+  ["############","#          #","#  #####   #","#  # $   . #","#  #       #","#  # .   $ #","#  #####   #","#     @    #","############"],
+  ["############","# .      . #","#          #","#  $    $  #","#   ####   #","#          #","#  $    $  #","#   ####   #","#     @    #","#  .    .  #","############"],
   ["############","#          #","# $   ## . #","#     ##   #","#  $    $  #","#     @    #","#  .    .  #","#     ##   #","# $   ## . #","#          #","############"],
-  ["#########","# . . . #","#  # #  #","# $ $ $ #","#       #","#   @   #","#########"],
-  ["###########","# .     . #","#  $   $  #","#   ###   #","#    @    #","#   ###   #","#  $   $  #","# .     . #","###########"],
-  ["############","#          #","#  $  $  $ #","#          #","#  .  .  . #","#     @    #","#  $     $ #","#          #","#  .     . #","############"],
-  ["############","#          #","#  .    .  #","#  $    $  #","#  ##  ##  #","#     @    #","#  ##  ##  #","#  $    $  #","#  .    .  #","#          #","############"],
   ["#########", "#    #  #", "#       #", "#   $  .#", "# $     #", "#    *  #", "#.#  @  #", "#########"],
   ["##########", "#      # #", "#      + #", "#  . $ $ #", "#  #$    #", "#       .#", "#      # #", "##########"],
   ["##########", "##    .  #", "##$@     #", "#  $  #  #", "#      $.#", "#.       #", "# $ .    #", "#        #", "##########"],
@@ -570,7 +600,17 @@ var SOKO_LEVELS=[
   ["##########", "# #     .#", "#        #", "#      $$#", "#.$   #  #", "#       .#", "#  $@##  #", "#        #", "#  .#    #", "##########"],
   ["############", "#   .      #", "#     $    #", "#.$@$  $ * #", "#    .#    #", "# #  #     #", "##         #", "#        . #", "#   #      #", "#          #", "############"],
   ["###########", "#         #", "#        ##", "#.   $. $ #", "#     $   #", "##        #", "#    # .  #", "# $.$ #   #", "# @    #  #", "# .    #  #", "###########"],
-  ["############", "#   #.     #", "#   #  $ $ #", "# $        #", "#         .#", "# $ ##.@$  #", "# .  #     #", "#       $  #", "#          #", "#         ##", "# .     .  #", "############"]
+  ["############", "#   #.     #", "#   #  $ $ #", "# $        #", "#         .#", "# $ ##.@$  #", "# .  #     #", "#       $  #", "#          #", "#         ##", "# .     .  #", "############"],
+  ["#########","#       #","# $   . #","#   #   #","# $ @ . #","#       #","#########"],
+  ["##########","#        #","#  $  .  #","#   ##   #","# .  $   #","#   @    #","#  $  .  #","#        #","##########"],
+  ["###########","#         #","# $  #  . #","#    #    #","#  $    $ #","#    @    #","#  .   .  #","#    #    #","# .  #  $ #","#         #","###########"],
+  ["##########","# .    . #","#  $  $  #","#   ##   #","#   @    #","#  $  $  #","# .    . #","##########"],
+  ["###########","#    @    #","#  #####  #","# $     . #","#  #####  #","# .     $ #","#  #####  #","# $     . #","#         #","###########"],
+  ["############","#          #","# $  ##  . #","#    ##    #","#  $    $  #","#     @    #","#  .    .  #","#    ##    #","# $  ##  . #","#          #","############"],
+  ["###########","#    .    #","#    $    #","#         #","#. $ @ $ .#","#         #","#    $    #","#    .    #","###########"],
+  ["############","#          #","#  $    $  #","#   ####   #","# .      . #","#    @     #","# .      . #","#   ####   #","#  $    $  #","#          #","############"],
+  ["###########","# .     . #","#         #","#  $   $  #","#   ###   #","#    @    #","#   ###   #","#  $   $  #","#         #","# .     . #","###########"],
+  ["############","#          #","# $   ## . #","#     ##   #","#  $    $  #","#     @    #","#  .    .  #","#     ##   #","# $   ## . #","#          #","############"]
 ];
 var soko={level:0,walls:{},targets:{},boxes:{},player:0,cols:0,rows:0,
           moves:0,pushes:0,history:[],done:false,
@@ -673,6 +713,7 @@ function sokoMove(dir){
       msg.textContent="🏆 全部 "+SOKO_LEVELS.length+" 关通关！最后一关步数 "+soko.moves+"，推箱 "+soko.pushes+" 次，太厉害了！";
     }
     msg.className="msg good";
+    fitBoards();
   }
 }
 $("soko-undo").addEventListener("click",function(){
