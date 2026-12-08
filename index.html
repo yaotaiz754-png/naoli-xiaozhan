@@ -294,12 +294,23 @@ function storeGet(k,fb){try{var v=localStorage.getItem(k);return v===null?fb:JSO
 function storeSet(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 /* ================= 音效（WebAudio 纯代码合成，零外部音频文件） =================
    三款游戏音色不同：2048 清脆木琴、记忆翻牌柔和铃音、推箱子低沉木质敲击。
-   AudioContext 在首次用户手势时创建并 resume（iOS 必须手势解锁）；
-   初始化阶段的程序调用因 actx 尚不存在而静默，不会误响。 */
+   解锁强化（微信 webview / iOS 上 context 常停在 suspended/interrupted）：
+   在 click/touchend/pointerup/keydown 等手势处理函数内同步创建 AudioContext、
+   调用 resume() 并播放 1 样本静音 buffer；每次手势只要 state 不是 running
+   就再 resume+静音 buffer，直到 running。音效触发时若 state 非 running，
+   先 resume，待恢复 running 后再排该音效，避免排进冻结时钟丢失。
+   初始化阶段的程序调用因尚无用户手势而静默，不会误响。 */
 var soundOn=storeGet("brainSoundOn",true)!==false;
 var actx=null,masterGain=null,noiseBuf=null;
+var audioGestured=false;          /* 是否已有真实用户手势（初始化调用不发声） */
+var firstGestureSfxCount=null;    /* 首次手势前的音效计数，用于判断是否需要确认轻响 */
+var firstUnlockPinged=false;
+var pendingSounds=[];             /* state 非 running 时暂存的音，恢复后补播 */
+var lastRecoverAt=0;
 var sfxStats={count:0,last:"",byName:{}};
 window.__sfxStats=sfxStats;
+window.__getAudioContext=function(){return actx};
+window.__audioState=function(){return actx?actx.state:"none"};
 function ensureAudio(){
   try{
     if(!actx){
@@ -312,23 +323,102 @@ function ensureAudio(){
         comp.threshold.value=-18;comp.ratio.value=8;
         masterGain.connect(comp);comp.connect(actx.destination);
       }else masterGain.connect(actx.destination);
+      actx.onstatechange=function(){
+        if(!actx)return;
+        if(actx.state==="running")onAudioRunning();
+        else if(soundOn&&audioGestured){
+          /* 被系统打断（interrupted/suspended）时尝试恢复，节流防循环 */
+          var now=Date.now();
+          if(now-lastRecoverAt>600){lastRecoverAt=now;unlockAudio()}
+        }
+      };
     }
-    if(actx.state==="suspended"&&actx.resume)actx.resume();
     return actx;
   }catch(e){return null}
 }
-["pointerdown","touchstart","mousedown","keydown"].forEach(function(ev){
-  document.addEventListener(ev,function(){if(soundOn)ensureAudio()},{passive:true});
+/* 经典 iOS 解锁技巧：手势内播放一个 1 样本的静音 buffer */
+function playSilentBuffer(){
+  try{
+    var buf=actx.createBuffer(1,1,22050);
+    var src=actx.createBufferSource();src.buffer=buf;
+    src.connect(actx.destination);src.start(0);
+  }catch(e){}
+}
+function unlockAudio(){
+  if(!soundOn)return null;
+  var ctx=ensureAudio();
+  if(!ctx)return null;
+  if(ctx.state!=="running"){
+    playSilentBuffer();
+    try{
+      var p=ctx.resume();
+      if(p&&p.then)p.then(function(){onAudioRunning()},function(){});
+    }catch(e){}
+  }else onAudioRunning();
+  return ctx;
+}
+function onAudioRunning(){
+  if(!actx||actx.state!=="running")return;
+  flushPendingSounds();
+  /* 首次手势后解锁成功：若这次手势本身没触发任何音效，轻响一声确认有声 */
+  if(!firstUnlockPinged&&audioGestured&&soundOn){
+    firstUnlockPinged=true;
+    setTimeout(function(){
+      if(soundOn&&actx&&actx.state==="running"&&
+         firstGestureSfxCount!==null&&sfxStats.count===firstGestureSfxCount){
+        sfxClick();
+      }
+    },70);
+  }
+}
+function flushPendingSounds(){
+  if(!actx||actx.state!=="running"||!pendingSounds.length)return;
+  var now=Date.now(),list=pendingSounds;pendingSounds=[];
+  list.forEach(function(p){
+    if(now-p.at>2500)return; /* 太旧的音丢弃，避免隔很久突然补响 */
+    if(p.kind==="tone")scheduleTone.apply(null,p.args);
+    else scheduleNoise.apply(null,p.args);
+  });
+}
+function queueSound(kind,args){
+  pendingSounds.push({kind:kind,args:args,at:Date.now()});
+  unlockAudio();
+  setTimeout(flushPendingSounds,60);
+  setTimeout(flushPendingSounds,200);
+}
+/* 捕获阶段监听：解锁先于按钮自身的 click 处理同步执行；
+   每次手势都检查 state，非 running 就再次 resume+静音 buffer */
+["pointerdown","touchstart","mousedown","pointerup","touchend","click","keydown"].forEach(function(ev){
+  document.addEventListener(ev,function(){
+    audioGestured=true;
+    if(firstGestureSfxCount===null)firstGestureSfxCount=sfxStats.count;
+    if(soundOn)unlockAudio();
+  },{capture:true,passive:true});
+});
+/* 微信兼容：WeixinJSBridgeReady 时也尝试解锁（手势解锁仍然保留） */
+function weixinUnlock(){if(soundOn)unlockAudio()}
+document.addEventListener("WeixinJSBridgeReady",weixinUnlock,false);
+if(window.WeixinJSBridge)weixinUnlock();
+/* 从后台/来电等打断后回到页面时尝试恢复 */
+document.addEventListener("visibilitychange",function(){
+  if(!document.hidden&&soundOn&&audioGestured&&actx&&actx.state!=="running")unlockAudio();
 });
 function sfxMark(name){
-  if(!soundOn||!actx)return false;
-  if(actx.state==="suspended"&&actx.resume)actx.resume();
+  if(!soundOn||!audioGestured)return false;
+  if(!actx)unlockAudio();
+  if(!actx)return false;
   sfxStats.count++;sfxStats.last=name;
   sfxStats.byName[name]=(sfxStats.byName[name]||0)+1;
   return true;
 }
-/* 每个音效独立 gain 包络，快速连按可叠加不爆音（主通道另有压缩器兜底） */
+/* 每个音效独立 gain 包络，快速连按可叠加不爆音（主通道另有压缩器兜底）；
+   state 非 running 时先暂存并 resume，恢复 running 后再排，避免静默丢失 */
 function sTone(freq,dur,type,vol,delay,freqEnd){
+  if(!soundOn||!actx)return;
+  if(actx.state!=="running"){queueSound("tone",[freq,dur,type,vol,delay,freqEnd]);return}
+  scheduleTone(freq,dur,type,vol,delay,freqEnd);
+}
+function scheduleTone(freq,dur,type,vol,delay,freqEnd){
   if(!soundOn||!actx)return;
   try{
     var t0=actx.currentTime+(delay||0);
@@ -344,6 +434,11 @@ function sTone(freq,dur,type,vol,delay,freqEnd){
   }catch(e){}
 }
 function sNoise(dur,vol,filterFreq,filterType,delay){
+  if(!soundOn||!actx)return;
+  if(actx.state!=="running"){queueSound("noise",[dur,vol,filterFreq,filterType,delay]);return}
+  scheduleNoise(dur,vol,filterFreq,filterType,delay);
+}
+function scheduleNoise(dur,vol,filterFreq,filterType,delay){
   if(!soundOn||!actx)return;
   try{
     if(!noiseBuf){
@@ -376,41 +471,44 @@ function wood(freq,delay,vol){ /* 推箱子木质敲击 */
 }
 /* 通用轻点击（切标签、按钮、重开、撤销、选关） */
 function sfxClick(){if(!sfxMark("click"))return;
-  sTone(740,0.05,"triangle",0.06);sTone(1108,0.04,"sine",0.03,0.012)}
+  sTone(740,0.07,"triangle",0.10);sTone(1108,0.06,"sine",0.05,0.012)}
+/* 试听双音：点音效开关切到「开」时播放，明显可闻，让用户确认有声 */
+function sfxTest(){if(!sfxMark("test"))return;
+  bell(880,0,0.22);bell(1319,0.15,0.22)}
 /* ---- 2048 ---- */
 function sfx2048Slide(){if(!sfxMark("2048-slide"))return;
-  sNoise(0.07,0.09,950,"lowpass");sTone(330,0.07,"sine",0.045,0,185)}
+  sNoise(0.07,0.12,950,"lowpass");sTone(330,0.07,"sine",0.07,0,185)}
 function sfx2048Merge(value){ /* 合并 pop，音高随数字升高 */
   if(!sfxMark("2048-merge"))return;
   var scale=[523,587,659,784,880,1047,1175,1319,1568,1760,2093,2349];
   var step=Math.round(Math.log(value)/Math.LN2)-1;
   if(step<0)step=0;if(step>scale.length-1)step=scale.length-1;
-  xylo(scale[step],0.04,0.17);
+  xylo(scale[step],0.04,0.20);
 }
 function sfx2048Bump(){if(!sfxMark("2048-bump"))return;
-  sTone(118,0.1,"sine",0.13,0,72);sNoise(0.06,0.06,320,"lowpass")}
+  sTone(118,0.1,"sine",0.16,0,72);sNoise(0.06,0.09,320,"lowpass")}
 function sfx2048Win(delay){if(!sfxMark("2048-win"))return;
   [523,659,784,1047,1319].forEach(function(f,i){xylo(f,(delay||0)+i*0.09,0.16)})}
 function sfx2048Over(delay){if(!sfxMark("2048-over"))return;
   [392,330,262,196].forEach(function(f,i){sTone(f,0.22,"triangle",0.11,(delay||0)+i*0.14)})}
 /* ---- 记忆翻牌 ---- */
 function sfxMemFlip(){if(!sfxMark("mem-flip"))return;
-  sNoise(0.04,0.055,3400,"highpass");sTone(1568,0.06,"sine",0.045)}
+  sNoise(0.04,0.085,3400,"highpass");sTone(1568,0.06,"sine",0.07)}
 function sfxMemBump(){if(!sfxMark("mem-bump"))return;sTone(262,0.08,"sine",0.06,0,220)}
-function sfxMemMatch(){if(!sfxMark("mem-match"))return;bell(880,0.05,0.13);bell(1319,0.16,0.13)}
+function sfxMemMatch(){if(!sfxMark("mem-match"))return;bell(880,0.05,0.16);bell(1319,0.16,0.16)}
 function sfxMemMiss(){if(!sfxMark("mem-miss"))return;
   sTone(392,0.16,"sine",0.09,0.22,311);sTone(311,0.18,"sine",0.07,0.36,262)}
 function sfxMemComplete(){if(!sfxMark("mem-complete"))return;
   [523,587,659,784,880,1047].forEach(function(f,i){bell(f,0.35+i*0.11,0.13)})}
 /* ---- 推箱子 ---- */
-function sfxSokoStep(alt){if(!sfxMark("soko-step"))return;wood(alt?172:152,0,0.11)}
+function sfxSokoStep(alt){if(!sfxMark("soko-step"))return;wood(alt?172:152,0,0.15)}
 function sfxSokoPush(){if(!sfxMark("soko-push"))return;
-  sNoise(0.15,0.13,420,"lowpass");sTone(98,0.15,"triangle",0.1,0,74)}
+  sNoise(0.15,0.16,420,"lowpass");sTone(98,0.15,"triangle",0.13,0,74)}
 function sfxSokoOn(){if(!sfxMark("soko-on-target"))return;
-  sTone(1568,0.28,"sine",0.13,0.09);sTone(2093,0.2,"sine",0.06,0.09)}
+  sTone(1568,0.28,"sine",0.16,0.09);sTone(2093,0.2,"sine",0.08,0.09)}
 function sfxSokoOff(){if(!sfxMark("soko-off-target"))return;sTone(440,0.13,"sine",0.07,0.09,349)}
 function sfxSokoBump(){if(!sfxMark("soko-bump"))return;
-  wood(88,0,0.16);sTone(72,0.11,"sine",0.12,0,50)}
+  wood(88,0,0.19);sTone(72,0.11,"sine",0.15,0,50)}
 function sfxSokoWin(allClear){ /* 号角式上行，明亮三角波+低八度，与翻牌铃音区分 */
   if(!sfxMark(allClear?"soko-all-clear":"soko-win"))return;
   var notes=allClear?[523,659,784,1047,784,1047,1319]:[523,659,784,1047];
@@ -431,7 +529,7 @@ function renderSoundBtn(){
 renderSoundBtn();
 $("sound-toggle").addEventListener("click",function(){
   soundOn=!soundOn;storeSet("brainSoundOn",soundOn);renderSoundBtn();
-  if(soundOn){ensureAudio();sfxClick()}
+  if(soundOn){audioGestured=true;unlockAudio();sfxTest()}
 });
 Array.prototype.forEach.call(document.querySelectorAll(".howto summary"),function(sm){
   sm.addEventListener("click",function(){sfxClick()});
