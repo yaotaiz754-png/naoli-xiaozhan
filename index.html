@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<link rel="icon" href="data:,">
 <title>脑力小站 · 益智小游戏</title>
 <style>
+  html{-webkit-text-size-adjust:100%}
   button{min-height:44px;font:inherit;cursor:pointer;color:inherit;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
   html,body{overflow-x:hidden;overscroll-behavior-y:none}
   :root{
@@ -26,7 +26,8 @@
     overflow-x:hidden;overflow-y:auto;width:100%;
     font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",system-ui,sans-serif}
   .wrap{max-width:540px;width:100%;margin:0 auto;display:flex;flex-direction:column;justify-content:flex-start;
-    min-height:100svh;min-height:var(--app-h,100svh);
+    min-height:100vh;min-height:100svh;min-height:var(--app-h,100vh);
+    padding:2px 8px 10px;
     padding:calc(2px + env(safe-area-inset-top)) 8px calc(10px + env(safe-area-inset-bottom))}
   header{text-align:center;padding:0;flex:0 0 auto}
   header h1{margin:0;font-size:16px;font-weight:900;letter-spacing:.03em;line-height:1.25}
@@ -48,8 +49,10 @@
   /* 记忆翻牌难度按钮单排四格，不再折两行把棋盘顶下去 */
   #mem-diff{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
   #mem-diff .btn{padding:6px 2px;font-size:13px;white-space:nowrap}
-  .game{display:none}
-  .game.on{display:flex;flex-direction:column;flex:0 0 auto;animation:fade .25s ease}
+  /* 默认三款游戏都可见（无 JS 时也能看到静态棋盘）；JS 初始化成功后给 body 加 js-on，才只显示当前游戏 */
+  .game{display:flex;flex-direction:column;flex:0 0 auto}
+  body.js-on .game{display:none}
+  body.js-on .game.on{display:flex;flex-direction:column;flex:0 0 auto;animation:fade .25s ease}
   @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
   @media (prefers-reduced-motion:reduce){.game.on{animation:none}.tab{transition:none}.mcard-inner{transition:none!important}}
   /* 游戏名已在顶部标签里，不再重复占一行，把棋盘往上提 */
@@ -71,7 +74,7 @@
   .howto{margin-top:6px;background:var(--panel2);border:1.5px solid var(--line);border-radius:14px;
     padding:6px 10px;font-size:13px;color:var(--muted);flex:0 0 auto}
   .howto[open]{max-height:132px;overflow-y:auto}
-  .howto summary{cursor:pointer;font-weight:800;color:var(--ink);text-align:center;list-style:none}
+  .howto summary{display:block;cursor:pointer;font-weight:800;color:var(--ink);text-align:center;list-style:none}
   .howto summary::-webkit-details-marker{display:none}
   .howto b{color:var(--ink)}
   .howto p{margin:4px 0}
@@ -79,8 +82,10 @@
   .play{flex:0 0 auto;width:100%;display:flex;align-items:flex-start;justify-content:center;padding-top:4px}
   /* 操作区吸底常驻：页面怎么滚、微信底栏怎么变，按钮永远露在屏幕内，不会被挡住 */
   .controls{flex:0 0 auto;border-top:1px solid var(--line);padding-top:5px;margin-top:6px;background:var(--panel);
-    position:sticky;bottom:0;z-index:6;
+    position:-webkit-sticky;position:sticky;bottom:0;z-index:6;
+    padding-bottom:5px;
     padding-bottom:calc(5px + env(safe-area-inset-bottom));
+    padding-bottom:max(calc(5px + env(safe-area-inset-bottom)),var(--bottom-padding,0px));
     box-shadow:0 -6px 14px rgba(23,53,46,.07)}
   /* 方向键改单排四键，省出一行高度给棋盘，操作区不再被挤到屏幕外 */
   .dpad{display:grid;grid-template-columns:repeat(4,54px);gap:6px;margin:6px auto 4px;justify-content:center}
@@ -88,34 +93,34 @@
     font-size:20px;font-weight:900}
 
   /* 2048 */
-  .board2048{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;width:min(400px,100%);
+  .board2048{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;width:400px;max-width:100%;width:min(400px,100%);
     background:var(--cell-empty);padding:9px;border-radius:18px;touch-action:none}
-  .tile{aspect-ratio:1;min-width:0;min-height:0;overflow:hidden;border-radius:12px;display:flex;align-items:center;justify-content:center;
-    font-weight:900;font-size:clamp(20px,7vw,32px);background:var(--cell)}
+  .tile{aspect-ratio:1;min-width:0;min-height:56px;overflow:hidden;border-radius:12px;display:flex;align-items:center;justify-content:center;
+    font-weight:900;font-size:26px;font-size:clamp(20px,7vw,32px);background:var(--cell)}
   .tile.v2{background:#eef3d8;color:#5b6b2f}.tile.v4{background:#e3edc0;color:#4d5f24}
   .tile.v8{background:#f6c177;color:#6b3d05}.tile.v16{background:#f2a65a;color:#fff}
   .tile.v32{background:#f08a4b;color:#fff}.tile.v64{background:#ee6c3a;color:#fff}
   .tile.v128{background:#e9c46a;color:#5c4303}.tile.v256{background:#e5b83b;color:#fff}
   .tile.v512{background:#d9a50f;color:#fff}.tile.v1024{background:#0e7c6b;color:#fff}
   .tile.v2048{background:#17352e;color:#f2b705}
-  .tile.big{background:#17352e;color:#fff;font-size:clamp(15px,5vw,23px)}
+  .tile.big{background:#17352e;color:#fff;font-size:18px;font-size:clamp(15px,5vw,23px)}
   .tile.pop{animation:pop .18s ease}
   @keyframes pop{0%{transform:scale(.7)}100%{transform:scale(1)}}
 
   /* 记忆翻牌 */
-  .memory{display:grid;gap:7px;width:min(420px,100%);touch-action:manipulation}
+  .memory{display:grid;gap:7px;width:420px;max-width:100%;width:min(420px,100%);touch-action:manipulation}
   .memory.c3{grid-template-columns:repeat(3,minmax(0,1fr))}
   .memory.c4{grid-template-columns:repeat(4,minmax(0,1fr))}
   .memory.c5{grid-template-columns:repeat(5,minmax(0,1fr))}
-  .mcard{aspect-ratio:3/3.24;border:none;background:transparent;padding:0;perspective:600px;min-height:0;min-width:0}
-  .mcard-inner{display:block;position:relative;width:100%;height:100%;transform-style:preserve-3d;transition:transform .45s ease}
-  .mcard.flipped .mcard-inner{transform:rotateY(180deg)}
-  .mface{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;border-radius:14px;
+  .mcard{aspect-ratio:3/3.24;border:none;background:transparent;padding:0;-webkit-perspective:600px;perspective:600px;min-height:76px;min-width:0}
+  .mcard-inner{display:block;position:relative;width:100%;height:100%;-webkit-transform-style:preserve-3d;transform-style:preserve-3d;-webkit-transition:-webkit-transform .45s ease;transition:transform .45s ease}
+  .mcard.flipped .mcard-inner{-webkit-transform:rotateY(180deg);transform:rotateY(180deg)}
+  .mface{position:absolute;top:0;right:0;bottom:0;left:0;inset:0;display:flex;align-items:center;justify-content:center;border-radius:14px;
     backface-visibility:hidden;-webkit-backface-visibility:hidden;border:2px solid var(--line)}
   .mface.back{background:linear-gradient(145deg,var(--teal),var(--blue));color:#fff;font-size:24px;font-weight:900}
   .mface{overflow:hidden}
-  .mface.front{background:#fff7e0;border-color:var(--mustard);transform:rotateY(180deg);
-    font-size:clamp(20px,7vw,42px)}
+  .mface.front{background:#fff7e0;border-color:var(--mustard);-webkit-transform:rotateY(180deg);transform:rotateY(180deg);
+    font-size:30px;font-size:clamp(20px,7vw,42px)}
   @media (prefers-color-scheme:dark){.mface.front{background:#3d3410}}
   .mcard.matched .mface.front{background:#dff2e9;border-color:var(--teal)}
   @media (prefers-color-scheme:dark){.mcard.matched .mface.front{background:#173d33}}
@@ -130,7 +135,7 @@
   .levels button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
   /* minmax(0,1fr) 是关键：格子能真正缩小，大关卡棋盘不会再撑破屏幕把操作区挤下去 */
   .soko{display:grid;gap:3px;width:100%;max-width:100%;touch-action:none}
-  .scell{min-width:0;min-height:0;overflow:hidden;border-radius:7px;display:flex;align-items:center;justify-content:center;
+  .scell{min-width:0;min-height:34px;overflow:hidden;border-radius:7px;display:flex;align-items:center;justify-content:center;
     background:var(--floor);font-size:var(--soko-font,20px);line-height:1;position:relative}
   .scell.wall{background:var(--wall);box-shadow:inset 0 -4px 0 rgba(0,0,0,.22)}
   .scell .dotpt{width:34%;height:34%;border-radius:50%;background:#f08a1d;
@@ -146,29 +151,34 @@
     .play{padding-top:2px}.howto{padding:5px 9px}
     .scorebar{margin:4px 0 2px}.msg{min-height:20px}
   }
-  .confetti{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:50}
+  .confetti{position:fixed;top:0;right:0;bottom:0;left:0;inset:0;pointer-events:none;overflow:hidden;z-index:50}
   .confetti i{position:absolute;top:-14px;width:9px;height:14px;border-radius:2px;animation:fall linear forwards}
   @keyframes fall{to{transform:translateY(108vh) rotate(720deg)}}
 </style>
 </head>
-<body>
+<body style="margin:0;line-height:1.55;font-family:'PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif">
 <div class="wrap">
   <header>
     <h1>脑力<span class="hl">小站</span></h1>
-    <p>三款经典益智小游戏，点开就能玩 · 手机触屏、电脑键盘都行</p>
+    <p style="display:none">三款经典益智小游戏，点开就能玩 · 手机触屏、电脑键盘都行</p>
   </header>
 
-  <nav class="tabs" role="tablist" aria-label="选择游戏" id="tabs">
+  <nav class="tabs" role="tablist" aria-label="选择游戏" id="tabs" style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:6px">
     <button class="tab" role="tab" data-game="2048" aria-selected="true"><span class="dot" style="background:#f2603e"></span>2048<small>合并数字</small></button>
     <button class="tab" role="tab" data-game="memory" aria-selected="false"><span class="dot" style="background:#d6457a"></span>记忆翻牌<small>考验记性</small></button>
     <button class="tab" role="tab" data-game="soko" aria-selected="false"><span class="dot" style="background:#e9a800"></span>推箱子<small>经典闯关</small></button>
   </nav>
 
-  <main class="stage">
+  <div id="init-fallback" style="margin:10px;padding:14px;border:2px solid #f2603e;border-radius:14px;background:#fff3ef;color:#17352e;text-align:center;font-size:15px">
+    若棋盘没有动静，点重新加载；还不行就换 Safari 打开。
+    <br><button type="button" onclick="location.reload()" style="margin-top:10px;min-height:44px;padding:8px 22px;border:none;border-radius:999px;background:#f2603e;color:#fff;font-size:15px;font-weight:800">重新加载</button>
+  </div>
+  <noscript><div style="margin:10px;padding:14px;border:2px solid #f2603e;border-radius:14px;background:#fff3ef;color:#17352e;text-align:center">当前浏览器禁用了 JavaScript，游戏无法运行，请换 Safari 或在微信里重新打开。</div></noscript>
+<main class="stage">
 
     <!-- ============ 2048 ============ -->
     <section class="game on" id="game-2048" aria-label="2048">
-      <h2>2048</h2>
+      <h2 style="display:none">2048</h2>
       <div class="toolbar" id="g2048-size">
         <button class="btn" data-size="4" aria-pressed="true">经典 4×4</button>
         <button class="btn" data-size="5" aria-pressed="false">大棋盘 5×5</button>
@@ -178,7 +188,7 @@
         <span class="chip">最高分<b id="g2048-best">0</b></span>
       </div>
       <div class="play">
-        <div class="board2048" id="board2048" aria-label="2048 棋盘，在棋盘上滑动移动"></div>
+        <div class="board2048" id="board2048" aria-label="2048 棋盘，在棋盘上滑动移动" style="display:grid;grid-template-columns:repeat(4,1fr);gap:9px;background:#c9ddd2;padding:9px;border-radius:18px;width:100%;max-width:400px;box-sizing:border-box;touch-action:none"><div class="tile" style="background:#dcebe4;border-radius:12px;min-height:64px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:26px"></div><div class="tile" style="background:#dcebe4;border-radius:12px;min-height:64px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:26px"></div><div class="tile" style="background:#dcebe4;border-radius:12px;min-height:64px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:26px"></div><div class="tile" style="background:#dcebe4;border-radius:12px;min-height:64px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:26px"></div><div class="tile" style="background:#dcebe4;border-radius:12px;min-height:64px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:26px"></div><div class="tile v2" style="background:#eef3d8;color:#5b6b2f;border-radius:12px;min-height:64px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:26px">2</div><div class="tile" style="background:#dcebe4;border-radius:12px;min-height:64px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:26px"></div><div class="tile" style="background:#dcebe4;border-radius:12px;min-height:64px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:26px"></div><div class="tile" style="background:#dcebe4;border-radius:12px;min-height:64px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:26px"></div><div class="tile" style="background:#dcebe4;border-radius:12px;min-height:64px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:26px"></div><div class="tile v2" style="background:#eef3d8;color:#5b6b2f;border-radius:12px;min-height:64px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:26px">2</div><div class="tile" style="background:#dcebe4;border-radius:12px;min-height:64px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:26px"></div><div class="tile" style="background:#dcebe4;border-radius:12px;min-height:64px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:26px"></div><div class="tile" style="background:#dcebe4;border-radius:12px;min-height:64px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:26px"></div><div class="tile" style="background:#dcebe4;border-radius:12px;min-height:64px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:26px"></div><div class="tile" style="background:#dcebe4;border-radius:12px;min-height:64px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:26px"></div></div>
       </div>
       <div class="controls">
         <p class="msg" id="g2048-msg"></p>
@@ -196,7 +206,7 @@
 
     <!-- ============ 记忆翻牌 ============ -->
     <section class="game" id="game-memory" aria-label="记忆翻牌">
-      <h2>记忆翻牌</h2>
+      <h2 style="display:none">记忆翻牌</h2>
       <div class="toolbar" id="mem-diff">
         <button class="btn" data-diff="easy" aria-pressed="true">初级 · 6对</button>
         <button class="btn" data-diff="medium" aria-pressed="false">中级 · 8对</button>
@@ -209,7 +219,7 @@
         <span class="chip">配对<b id="mem-pairs">0/6</b></span>
       </div>
       <div class="play">
-        <div class="memory c3" id="mem-board" aria-label="翻牌棋盘"></div>
+        <div class="memory c3" id="mem-board" aria-label="翻牌棋盘" style="display:grid;grid-template-columns:repeat(3,1fr);gap:7px;width:100%;max-width:420px;box-sizing:border-box"><button class="mcard" style="min-height:84px;border:none;border-radius:14px;background:#0e7c6b;color:#fff;font-size:24px;font-weight:900" aria-label="未翻开的牌">？</button><button class="mcard" style="min-height:84px;border:none;border-radius:14px;background:#0e7c6b;color:#fff;font-size:24px;font-weight:900" aria-label="未翻开的牌">？</button><button class="mcard" style="min-height:84px;border:none;border-radius:14px;background:#0e7c6b;color:#fff;font-size:24px;font-weight:900" aria-label="未翻开的牌">？</button><button class="mcard" style="min-height:84px;border:none;border-radius:14px;background:#0e7c6b;color:#fff;font-size:24px;font-weight:900" aria-label="未翻开的牌">？</button><button class="mcard" style="min-height:84px;border:none;border-radius:14px;background:#0e7c6b;color:#fff;font-size:24px;font-weight:900" aria-label="未翻开的牌">？</button><button class="mcard" style="min-height:84px;border:none;border-radius:14px;background:#0e7c6b;color:#fff;font-size:24px;font-weight:900" aria-label="未翻开的牌">？</button><button class="mcard" style="min-height:84px;border:none;border-radius:14px;background:#0e7c6b;color:#fff;font-size:24px;font-weight:900" aria-label="未翻开的牌">？</button><button class="mcard" style="min-height:84px;border:none;border-radius:14px;background:#0e7c6b;color:#fff;font-size:24px;font-weight:900" aria-label="未翻开的牌">？</button><button class="mcard" style="min-height:84px;border:none;border-radius:14px;background:#0e7c6b;color:#fff;font-size:24px;font-weight:900" aria-label="未翻开的牌">？</button><button class="mcard" style="min-height:84px;border:none;border-radius:14px;background:#0e7c6b;color:#fff;font-size:24px;font-weight:900" aria-label="未翻开的牌">？</button><button class="mcard" style="min-height:84px;border:none;border-radius:14px;background:#0e7c6b;color:#fff;font-size:24px;font-weight:900" aria-label="未翻开的牌">？</button><button class="mcard" style="min-height:84px;border:none;border-radius:14px;background:#0e7c6b;color:#fff;font-size:24px;font-weight:900" aria-label="未翻开的牌">？</button></div>
       </div>
       <div class="controls">
         <p class="msg" id="mem-msg"></p>
@@ -226,7 +236,7 @@
 
     <!-- ============ 推箱子 ============ -->
     <section class="game" id="game-soko" aria-label="推箱子">
-      <h2>推箱子</h2>
+      <h2 style="display:none">推箱子</h2>
       <div class="levels" id="soko-levels" aria-label="选择关卡"></div>
       <div class="scorebar">
         <span class="chip">第<b id="soko-level">1</b>关 / 共<b id="soko-total">60</b>关</span>
@@ -234,7 +244,7 @@
         <span class="chip">推箱<b id="soko-pushes">0</b>次</span>
       </div>
       <div class="play">
-        <div class="soko" id="soko-board" aria-label="推箱子棋盘，在棋盘上滑动移动小人"></div>
+        <div class="soko" id="soko-board" aria-label="推箱子棋盘，在棋盘上滑动移动小人" style="display:grid;grid-template-columns:repeat(6,1fr);gap:3px;width:100%;max-width:100%;box-sizing:border-box;touch-action:none"><div class="scell wall" style="background:#8a6d4f;border-radius:7px;min-height:40px"></div><div class="scell wall" style="background:#8a6d4f;border-radius:7px;min-height:40px"></div><div class="scell wall" style="background:#8a6d4f;border-radius:7px;min-height:40px"></div><div class="scell wall" style="background:#8a6d4f;border-radius:7px;min-height:40px"></div><div class="scell wall" style="background:#8a6d4f;border-radius:7px;min-height:40px"></div><div class="scell wall" style="background:#8a6d4f;border-radius:7px;min-height:40px"></div><div class="scell wall" style="background:#8a6d4f;border-radius:7px;min-height:40px"></div><div class="scell" style="background:#f6efe3;border-radius:7px;min-height:40px"></div><div class="scell" style="background:#f6efe3;border-radius:7px;min-height:40px"></div><div class="scell" style="background:#f6efe3;border-radius:7px;min-height:40px"></div><div class="scell" style="background:#f6efe3;border-radius:7px;min-height:40px"></div><div class="scell wall" style="background:#8a6d4f;border-radius:7px;min-height:40px"></div><div class="scell wall" style="background:#8a6d4f;border-radius:7px;min-height:40px"></div><div class="scell" style="background:#f6efe3;border-radius:7px;min-height:40px"></div><div class="scell" style="background:#f6efe3;border-radius:7px;min-height:40px;display:flex;align-items:center;justify-content:center;font-size:20px">🧑</div><div class="scell" style="background:#f6efe3;border-radius:7px;min-height:40px;display:flex;align-items:center;justify-content:center;font-size:20px">📦</div><div class="scell" style="background:#f6efe3;border-radius:7px;min-height:40px;display:flex;align-items:center;justify-content:center"><span class="dotpt" style="display:block;width:14px;height:14px;border-radius:50%;background:#f08a1d"></span></div><div class="scell wall" style="background:#8a6d4f;border-radius:7px;min-height:40px"></div><div class="scell wall" style="background:#8a6d4f;border-radius:7px;min-height:40px"></div><div class="scell" style="background:#f6efe3;border-radius:7px;min-height:40px"></div><div class="scell" style="background:#f6efe3;border-radius:7px;min-height:40px"></div><div class="scell" style="background:#f6efe3;border-radius:7px;min-height:40px"></div><div class="scell" style="background:#f6efe3;border-radius:7px;min-height:40px"></div><div class="scell wall" style="background:#8a6d4f;border-radius:7px;min-height:40px"></div><div class="scell wall" style="background:#8a6d4f;border-radius:7px;min-height:40px"></div><div class="scell wall" style="background:#8a6d4f;border-radius:7px;min-height:40px"></div><div class="scell wall" style="background:#8a6d4f;border-radius:7px;min-height:40px"></div><div class="scell wall" style="background:#8a6d4f;border-radius:7px;min-height:40px"></div><div class="scell wall" style="background:#8a6d4f;border-radius:7px;min-height:40px"></div><div class="scell wall" style="background:#8a6d4f;border-radius:7px;min-height:40px"></div></div>
       </div>
       <div class="controls">
         <p class="msg" id="soko-msg"></p>
@@ -255,12 +265,13 @@
     </section>
 
   </main>
-  <footer>每天玩几分钟，脑子越转越灵</footer>
+  <footer style="display:none">每天玩几分钟，脑子越转越灵</footer>
 </div>
 
 <script>
 "use strict";
 var $=function(id){return document.getElementById(id)};
+function safeInit(fn){try{fn();return true}catch(e){var f=$("init-fallback");if(f)f.style.display="block";return false}}
 function shuffle(a){for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=a[i];a[i]=a[j];a[j]=t}return a}
 function confetti(){
   if(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches)return;
@@ -271,7 +282,7 @@ function confetti(){
     p.style.animationDuration=(1.6+Math.random()*1.4)+"s";
     p.style.animationDelay=(Math.random()*.4)+"s";box.appendChild(p)}
   document.body.appendChild(box);
-  setTimeout(function(){box.remove()},3600);
+  setTimeout(function(){if(box.parentNode)box.parentNode.removeChild(box)},3600);
 }
 function storeGet(k,fb){try{var v=localStorage.getItem(k);return v===null?fb:JSON.parse(v)}catch(e){return fb}}
 function storeSet(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
@@ -305,12 +316,17 @@ function fitBoards(){
   var availH=vh-boardTop-below-16;
   if(availH<150)availH=150;
   if(current==="2048"){
-    $("board2048").style.width=Math.min(pw,availH,400)+"px";
+    var bw=Math.min(pw,availH,400);
+    $("board2048").style.width=bw+"px";
+    $("board2048").style.height=bw+"px";
   }else if(current==="memory"&&typeof mem!=="undefined"){
     var cfg=MEM_DIFF[mem.diff],rows=Math.ceil(cfg.pairs*2/cfg.cols),gap=7;
     var cellW=(availH-gap*(rows-1))/(rows*1.08);
     var w=cellW*cfg.cols+gap*(cfg.cols-1);
-    $("mem-board").style.width=Math.min(pw,w,420)+"px";
+    var mw=Math.min(pw,w,420);
+    var mcellW=(mw-gap*(cfg.cols-1))/cfg.cols;
+    $("mem-board").style.width=mw+"px";
+    $("mem-board").style.height=(rows*mcellW*1.08+gap*(rows-1))+"px";
   }else if(current==="soko"&&typeof soko!=="undefined"&&soko.cols){
     var gap=3;
     var cell=(availH-gap*(soko.rows-1))/soko.rows;
@@ -320,6 +336,7 @@ function fitBoards(){
     board.style.width=w2+"px";
     /* 棋盘宽高比锁定为列数:行数，格子永远是正方形，比例不随屏幕变形 */
     board.style.aspectRatio=soko.cols+" / "+soko.rows;
+    board.style.height=(soko.rows*((w2-gap*(soko.cols-1))/soko.cols)+gap*(soko.rows-1))+"px";
     board.style.gridTemplateRows="repeat("+soko.rows+",minmax(0,1fr))";
     /* 图标字号随格子大小走，格子小时图标同步缩小，不撑破格子 */
     var cellPx=(w2-gap*(soko.cols-1))/soko.cols;
@@ -355,7 +372,9 @@ Array.prototype.forEach.call($("tabs").children,function(b){
     Array.prototype.forEach.call($("tabs").children,function(x){
       x.setAttribute("aria-selected",x===b?"true":"false")});
     ["2048","memory","soko"].forEach(function(id){
-      $("game-"+id).classList.toggle("on",id===current)});
+      var sec=$("game-"+id);
+      if(id===current){sec.classList.add("on");sec.style.display="flex"}
+      else{sec.classList.remove("on");sec.style.display="none"}});
     window.scrollTo(0,0);
     /* 同步算一次再补两帧：切标签瞬间棋盘就到位，不等下一帧 */
     fitBoards();
@@ -369,6 +388,7 @@ function addSwipe(el,fn){
   var sx=0,sy=0;
   el.addEventListener("touchstart",function(e){
     sx=e.touches[0].clientX;sy=e.touches[0].clientY},{passive:true});
+  el.addEventListener("touchmove",function(e){e.preventDefault()},{passive:false});
   el.addEventListener("touchend",function(e){
     var dx=e.changedTouches[0].clientX-sx,dy=e.changedTouches[0].clientY-sy;
     if(Math.max(Math.abs(dx),Math.abs(dy))<24)return;
@@ -396,10 +416,11 @@ function g2048Spawn(){
 function g2048Render(newIdx){
   var board=$("board2048");board.innerHTML="";
   board.style.gridTemplateColumns="repeat("+g2048.n+",minmax(0,1fr))";
+  board.style.gridTemplateRows="repeat("+g2048.n+",minmax(0,1fr))";
   g2048.grid.forEach(function(v,i){
     var d=document.createElement("div");
     d.className="tile"+(v?(v<=2048?" v"+v:" big"):"")+(i===newIdx?" pop":"");
-    if(g2048.n===5)d.style.fontSize="clamp(15px,5.2vw,24px)";
+    if(g2048.n===5){d.style.fontSize="20px";d.style.fontSize="clamp(15px,5.2vw,24px)"}
     d.textContent=v||"";
     board.appendChild(d);
   });
@@ -477,7 +498,6 @@ $("g2048-undo").addEventListener("click",function(){
   $("g2048-msg").textContent="已撤销一步。";$("g2048-msg").className="msg";
 });
 addSwipe($("board2048"),g2048Move);
-g2048New();
 
 /* ================= 记忆翻牌 ================= */
 var MEM_EMOJI=["🍎","🍌","🍇","🍓","🍊","🍉","🐶","🐱","🐼","🦊","🐸","🦁","🐵","🦄","🐙"];
@@ -497,6 +517,7 @@ function memRender(){
   var cfg=MEM_DIFF[mem.diff];
   var board=$("mem-board");
   board.className="memory c"+cfg.cols;board.innerHTML="";
+  board.style.gridTemplateRows="repeat("+Math.ceil(cfg.pairs*2/cfg.cols)+",minmax(0,1fr))";
   mem.cards.forEach(function(card,i){
     var b=document.createElement("button");
     b.className="mcard"+(card.state!=="down"?" flipped":"")+(card.state==="matched"?" matched":"");
@@ -547,7 +568,6 @@ Array.prototype.forEach.call($("mem-diff").querySelectorAll("[data-diff]"),funct
   });
 });
 $("mem-new").addEventListener("click",memNew);
-memNew();
 
 /* ================= 推箱子 ================= */
 var SOKO_LEVELS=[
@@ -657,6 +677,7 @@ function sokoRenderLevels(){
 function sokoRender(){
   var board=$("soko-board");
   board.style.gridTemplateColumns="repeat("+soko.cols+",minmax(0,1fr))";
+  board.style.gridTemplateRows="repeat("+soko.rows+",minmax(0,1fr))";
   board.innerHTML="";
   for(var i=0;i<soko.rows*soko.cols;i++){
     var d=document.createElement("div");
@@ -729,7 +750,6 @@ Array.prototype.forEach.call(document.querySelectorAll("#game-soko .dpad button"
   b.addEventListener("click",function(){sokoMove(b.dataset.dir)});
 });
 addSwipe($("soko-board"),sokoMove);
-sokoLoad(0);
 
 /* ================= 键盘 ================= */
 document.addEventListener("keydown",function(e){
@@ -741,9 +761,25 @@ document.addEventListener("keydown",function(e){
   if(current==="2048"){e.preventDefault();g2048Move(dir)}
   else if(current==="soko"){e.preventDefault();sokoMove(dir)}
 });
-requestAnimationFrame(fitBoards);
-setTimeout(fitBoards,300);
-setTimeout(fitBoards,900);
+function initAll(){
+  var ok2048=safeInit(g2048New);
+  var okMem=safeInit(memNew);
+  var okSoko=safeInit(function(){sokoLoad(0)});
+  if(ok2048&&okMem&&okSoko){
+    /* 三个游戏全部初始化成功，才隐藏兜底条并只显示当前游戏 */
+    var f=$("init-fallback");if(f)f.style.display="none";
+    document.body.classList.add("js-on");
+  }
+  fitBoards();
+  requestAnimationFrame(fitBoards);
+  setTimeout(fitBoards,300);
+  setTimeout(fitBoards,900);
+}
+if(document.readyState==="loading"){
+  document.addEventListener("DOMContentLoaded",initAll);
+}else{
+  initAll();
+}
 </script>
 </body>
 </html>
